@@ -645,12 +645,12 @@ function initCalc() {
         <div class="card calc-section" id="quick-card">
           <div class="card-title">Schnell-Modus · 1. 10-Min-Bar (ab 15:40 MEZ)</div>
           <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
-            <div class="field"><label>Tages-Trigger</label><input type="number" id="q-trig" step="0.01" placeholder="Vortageshoch"></div>
+            <div class="field"><label title="Hoch der gestrigen Tageskerze — Entry liegt nie darunter">Vortageshoch (Untergrenze)</label><input type="number" id="q-trig" step="0.01" placeholder="Hoch von gestern"></div>
             <div class="field"><label>Hoch 1. Bar</label><input type="number" id="q-h" step="0.01" inputmode="decimal"></div>
             <div class="field"><label>Tief 1. Bar</label><input type="number" id="q-l" step="0.01" inputmode="decimal"></div>
             <div class="field"><label>Schluss 1. Bar</label><input type="number" id="q-c" step="0.01" inputmode="decimal"></div>
           </div>
-          <div id="q-status" class="text-muted" style="font-size:12px;margin-top:10px">Hoch und Tief eintragen → Entry = über dem Bar-Hoch (+0,05 %, mind. Tages-Trigger), Stopp = Bar-Tief −0,25 %. Noch keine Regel, Vorwärtstest.</div>
+          <div id="q-status" class="text-muted" style="font-size:12px;margin-top:10px">Hoch und Tief eintragen → Entry = über dem Bar-Hoch (+0,05 %, mind. Vortageshoch), Stopp = Bar-Tief −0,25 %. Noch keine Regel, Vorwärtstest.</div>
         </div>
 
         <div class="card calc-section">
@@ -957,7 +957,7 @@ function applyQuick() {
     const posTxt = pos == null ? 'Schluss fehlt' :
       pos >= 0.5 ? `<span style="color:var(--green)">Schluss in der oberen Hälfte (${fmt(pos*100,0)} %) ✓</span>`
                  : `<span style="color:var(--red)">Schluss in der unteren Hälfte (${fmt(pos*100,0)} %) → laut Test kein Trade</span>`;
-    st.innerHTML = `${posTxt} · Entry ${fmt(entry)}${trig > h * 1.0005 ? ' (Tages-Trigger liegt höher)' : ''} · Stopp ${fmt(l * 0.9975)}`;
+    st.innerHTML = `${posTxt} · Entry ${fmt(entry)}${trig > h * 1.0005 ? ' (Vortageshoch liegt höher)' : ''} · Stopp ${fmt(l * 0.9975)}`;
   }
   recalc();
 }
