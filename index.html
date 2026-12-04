@@ -29,6 +29,11 @@
 
     /* Topbar */
     .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 24px; height: 54px; background: var(--card); border-bottom: 1px solid var(--border); flex-shrink: 0; position: relative; }
+    .sync-status { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+    .sync-status.ok .sync-dot { background: var(--green); }
+    .sync-status.wait .sync-dot { background: var(--amber); }
+    .sync-status.err .sync-dot { background: var(--red); } .sync-status.err { color: var(--red); }
     .topbar-brand { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; }
 
     /* Kopf (Topbar + Reiter) bleibt beim Scrollen stehen (4.12.2026) */
@@ -248,7 +253,7 @@
       .topbar { padding: 0 12px; height: 48px; }
       .topbar-motto { display: none; }
       #user-email { display: none; }
-      #backup-status { display: none; }
+      .sync-txt { display: none; }
       .stats-grid { grid-template-columns: 1fr 1fr; }
       .card { padding: 14px; }
       .position-actions { flex-wrap: wrap; }
@@ -391,7 +396,7 @@
       Discipline isn't a talent. It's a daily decision.
     </div>
     <div style="display:flex;align-items:center;gap:16px">
-      <span id="backup-status" style="font-size:11px;color:var(--text-muted)"></span>
+      <span id="sync-status" class="sync-status"></span>
       <span id="user-email" style="font-size:11px;color:var(--text-muted)"></span>
       <button id="btn-logout" class="btn btn-ghost btn-sm">Abmelden</button>
     </div>
@@ -561,25 +566,44 @@ function fsDoc(col, id) {
   return doc(db, 'users', auth.currentUser.uid, col, id);
 }
 
+// ── Sync-Anzeige (4.12.2026) ──────────────────────────────────────────────────
+// Dauerhafter Punkt in der Topbar: gruen = alles bei Firestore angekommen, amber = n
+// Schreibvorgaenge ausstehend (offline bleibt das Promise offen, bis die Verbindung
+// zurueck ist), rot = Fehler. Vorher verschwand die Meldung nach 4 s und war mobil
+// ausgeblendet; ein fehlgeschlagenes Loeschen stand nur in der Konsole.
+const SYNC = { pending: 0, error: null };
+function renderSync() {
+  const el = document.getElementById('sync-status');
+  if (!el) return;
+  const [cls, txt, tip] = SYNC.error ? ['err', 'Sync-Fehler', SYNC.error]
+    : SYNC.pending ? ['wait', `${SYNC.pending} ausstehend`, 'Änderungen sind lokal gespeichert und werden übertragen, sobald Firestore erreichbar ist']
+    : ['ok', 'synchron', 'Alle Änderungen sind in Firestore'];
+  el.className = `sync-status ${cls}`;
+  el.innerHTML = `<span class="sync-dot"></span><span class="sync-txt">${txt}</span>`;
+  el.title = tip;
+}
+async function syncTrack(promise, what) {
+  SYNC.pending++; renderSync();
+  try { const r = await promise; SYNC.error = null; return r; }
+  catch (e) {
+    console.warn(`Firestore ${what} failed:`, e.message);
+    SYNC.error = `${what} fehlgeschlagen: ${e.message}`;
+    showToast(`Firestore: ${what} fehlgeschlagen — lokal gespeichert, bitte später neu laden`, 'error');
+  } finally { SYNC.pending--; renderSync(); }
+}
+
 async function saveToFirestore(col, data) {
-  try {
-    const clean = JSON.parse(JSON.stringify(data));
-    await setDoc(fsDoc(col, data.id), { ...clean, updated_at: serverTimestamp() });
-    setBackupStatus('✓', 'var(--green)');
-  } catch (e) {
-    console.warn('Firestore save failed:', e.message);
-    setBackupStatus('⚠ Sync offline', 'var(--amber)');
-  }
+  const clean = JSON.parse(JSON.stringify(data));
+  return syncTrack(setDoc(fsDoc(col, data.id), { ...clean, updated_at: serverTimestamp() }), 'Speichern');
 }
 
 async function deleteFromFirestore(col, id) {
-  try { await deleteDoc(fsDoc(col, id)); }
-  catch (e) { console.warn('Firestore delete failed:', e.message); }
+  return syncTrack(deleteDoc(fsDoc(col, id)), 'Löschen');
 }
 
 async function loadFromFirestore() {
   try {
-    setBackupStatus('Lade Daten…', 'var(--text-muted)');
+    setBackupStatus('Lade Daten…');
     const uid = auth.currentUser.uid;
     const cols = [
       ['kandidaten', KEY_KANDIDATEN],
@@ -599,19 +623,21 @@ async function loadFromFirestore() {
     if (capSnap.exists() && +capSnap.data().value > 0) localStorage.setItem('tt_poscap', capSnap.data().value);
     const notesSnap = await getDoc(doc(db, 'users', uid, 'settings', 'review_notes'));
     reviewNotes = (notesSnap.exists() && notesSnap.data().windows) ? notesSnap.data().windows : {};
-    setBackupStatus('', '');
+    setBackupStatus('');
   } catch (e) {
     console.warn('Firestore load failed:', e.message);
-    setBackupStatus('⚠ Offline-Modus', 'var(--amber)');
+    SYNC.error = 'Laden fehlgeschlagen — Offline-Modus, es gilt der lokale Stand';
+    renderSync();
   }
 }
 
-function setBackupStatus(msg, color) {
-  const el = document.getElementById('backup-status');
+function setBackupStatus(msg) {
+  // Lade-/Offline-Zustand beim Start; danach zeigt renderSync() den Dauerzustand
+  const el = document.getElementById('sync-status');
   if (!el) return;
-  el.textContent = msg;
-  el.style.color = color;
-  setTimeout(() => { el.textContent = ''; }, 4000);
+  if (!msg) return renderSync();
+  el.className = 'sync-status wait';
+  el.innerHTML = `<span class="sync-dot"></span><span class="sync-txt">${msg}</span>`;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1060,7 +1086,7 @@ function initCalc() {
   document.getElementById('c-poscap').addEventListener('change', e => {
     if (!(+e.target.value > 0)) return;
     localStorage.setItem('tt_poscap', e.target.value);
-    setDoc(doc(db, 'users', auth.currentUser.uid, 'settings', 'poscap'), { value: e.target.value }).catch(() => {});
+    syncTrack(setDoc(doc(db, 'users', auth.currentUser.uid, 'settings', 'poscap'), { value: e.target.value }), 'Speichern');
   });
   ['q-trig','q-h','q-l','q-c'].forEach(id => document.getElementById(id).addEventListener('input', applyQuick));
   document.getElementById('btn-tws').addEventListener('click', sendToTws);
@@ -1075,7 +1101,7 @@ function initCalc() {
   document.getElementById('c-depot').addEventListener('change', e => {
     if (e.target.value) {
       localStorage.setItem('tt_depot', e.target.value);
-      setDoc(doc(db, 'users', auth.currentUser.uid, 'settings', 'depot'), { value: e.target.value }).catch(() => {});
+      syncTrack(setDoc(doc(db, 'users', auth.currentUser.uid, 'settings', 'depot'), { value: e.target.value }), 'Speichern');
     }
   });
   document.getElementById('c-ticker').addEventListener('input', e => {
@@ -1940,7 +1966,10 @@ function renderPositions() {
   const positions = LS.get(KEY_POS).filter(p => p.status === 'offen');
 
   if (!positions.length) {
-    list.innerHTML = `<div class="empty-state"><p>Keine offenen Positionen</p></div>`;
+    const nK = LS.get(KEY_KANDIDATEN).filter(k => k.status === 'kandidat').length;
+    list.innerHTML = `<div class="empty-state"><p>Keine offenen Positionen.</p>
+      ${nK ? `<p class="mt-8">${nK} Kandidat${nK === 1 ? '' : 'en'} bereit.</p><button class="btn btn-ghost btn-sm mt-12" data-goto="kandidaten">Zu den Kandidaten</button>`
+           : `<button class="btn btn-ghost btn-sm mt-12" data-goto="calc">Rechner öffnen</button>`}</div>`;
     return;
   }
 
@@ -2523,6 +2552,9 @@ function initStats() {
     <div class="section-header">
       <span class="section-title">Performance Stats</span>
     </div>
+    <div id="stats-empty" class="empty-state" style="display:none"><p>Noch keine abgeschlossenen Trades.</p>
+      <p class="mt-8">Die Auswertung erscheint, sobald die erste Position geschlossen ist.</p></div>
+    <div id="stats-body">
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-label">Win Rate</div><div class="stat-value" id="kpi-wr">—</div></div>
       <div class="stat-card"><div class="stat-label">Ø R/R</div><div class="stat-value" id="kpi-rr">—</div></div>
@@ -2548,7 +2580,8 @@ function initStats() {
       <div class="text-muted" style="font-size:11px;margin-bottom:12px">Summe der gewonnenen R über null, Summe der verlorenen R darunter — gleiche Monatsachse wie oben</div>
       <canvas id="chart-monthly-r"></canvas><div id="monthly-r-note" class="text-muted" style="font-size:11px;margin-top:10px"></div></div>
     <div class="card journal-table-wrap mt-16"><div class="card-title">Monatsverlauf</div><div id="monthly-table"></div></div>
-    <div class="card mt-16"><div class="card-title">Hyper-Active-Windows &nbsp;·&nbsp; ≥3 Entries in ≤3 Tagen</div><div id="hyper-windows"></div></div>`;
+    <div class="card mt-16"><div class="card-title">Hyper-Active-Windows &nbsp;·&nbsp; ≥3 Entries in ≤3 Tagen</div><div id="hyper-windows"></div></div>
+    </div>`;
 
   renderStats();
 }
@@ -2557,7 +2590,8 @@ function renderStats() {
   const trades = LS.get(KEY_TRADES);
   const total  = trades.length;
   document.getElementById('kpi-total').textContent = total;
-
+  document.getElementById('stats-empty').style.display = total ? 'none' : '';
+  document.getElementById('stats-body').style.display  = total ? '' : 'none';
   if (!total) return;
 
   const wins   = trades.filter(t => (t.pnl_r||0) > 0).length;
@@ -3041,7 +3075,7 @@ function thStatusBadge(P) {
   const when = lauf ? `${lauf.getDate()}.${lauf.getMonth() + 1}. ${String(lauf.getHours()).padStart(2, '0')}:${String(lauf.getMinutes()).padStart(2, '0')}` : '—';
   if (s && s.art === 'error') return `<span class="badge badge-red" title="${thEsc(s.text)}">Letzter Lauf fehlgeschlagen (${when}): ${thEsc(s.text)}</span>`;
   const cls = ageDays > 4 ? 'badge-amber' : 'badge-green';
-  return `<span class="badge ${cls}">Stand Close ${thD(P.stand)} · zuletzt geprüft ${when}${ageDays > 4 ? ' · veraltet' : ''}</span>`;
+  return `<span class="badge ${cls}">Stand Close ${thD(P.stand)}${lauf ? ` · zuletzt geprüft ${when}` : ''}${ageDays > 4 ? ' · veraltet' : ''}</span>`;
 }
 
 function renderThemesPayload(P) {
