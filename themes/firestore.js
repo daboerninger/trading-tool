@@ -27,6 +27,8 @@ const DEFAULT_RULES = {
   breite_hoch: 80,    // Signal "Breite": Anteil > 50 SMA steigt auf mindestens …
   breite_tief: 50,    // … nachdem er vor 5 Tagen unter diesem Wert lag
   kippt: true,        // Signal "Kippt": ein Korb mit Wochen>=wochen_min fällt mit 1M rel. unter 0
+  handel_preis: 10,   // handelbar: Kurs über … $ (Daniels Watchlist-Kriterium)
+  handel_dvol_mio: 50 // handelbar: Ø-Dollarvolumen 20 Tage über … Mio. $
 };
 
 async function seed(force) {
@@ -78,14 +80,17 @@ async function upload(file) {
   const batch = db.batch();
   batch.set(U('themes/latest'), doc);
   batch.set(U(`themes/${payload.stand}`), doc);
-  for (const s of signals_new) batch.set(U(`theme_signals/${s.id}`), { ...s, created_at: now(), updated_at: now() }, { merge: true });
+  // Ein Signal wird nur einmal angelegt: seine eingefrorenen Mitglieder überschreibt auch ein --force-Lauf nicht
+  const exist = new Set((await db.collection(`users/${UID}/theme_signals`).get()).docs.map(d => d.id));
+  const fresh = signals_new.filter(s => !exist.has(s.id));
+  for (const s of fresh) batch.set(U(`theme_signals/${s.id}`), { ...s, created_at: now(), updated_at: now() });
   for (const s of signals_update) batch.set(U(`theme_signals/${s.id}`), { forward: s.forward, updated_at: now() }, { merge: true });
   batch.set(U('themes/status'), {
     ok: true, art: 'ok', stand: payload.stand, n_tickers: payload.n_tickers,
-    errors: payload.errors || [], neue_signale: signals_new.length, text: `Stand Close ${payload.stand}`, lauf: now(),
+    errors: payload.errors || [], neue_signale: fresh.length, text: `Stand Close ${payload.stand}`, lauf: now(),
   });
   await batch.commit();
-  console.log(`Firestore: latest + ${payload.stand} (${(size / 1024).toFixed(0)} KB) · ${signals_new.length} neue Signale · ${signals_update.length} Rückblicke`);
+  console.log(`Firestore: latest + ${payload.stand} (${(size / 1024).toFixed(0)} KB) · ${fresh.length} neue Signale (${signals_new.length - fresh.length} schon vorhanden) · ${signals_update.length} Rückblicke`);
 }
 
 async function status(art, text) {

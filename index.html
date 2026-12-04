@@ -262,6 +262,8 @@
     .th-note { color:var(--text-muted);font-size:12px;margin-top:12px;line-height:1.5; }
     @media (max-width: 900px) { .th-grid,.th-det { grid-template-columns:1fr; } .th-list { max-height:none; } }
     @media (prefers-reduced-motion: no-preference) { .th-fig circle { transition:cx .35s,cy .35s; } }
+    .th-hbox { font-size:13px;background:var(--card2);border-radius:var(--radius-sm);padding:8px 10px;margin:-4px 0 12px; }
+    .th-tbl tr.th-dim td { opacity:.55; }
     .th-hl { font-size:13px;padding:6px 0;border-bottom:1px solid var(--border); }
     .th-hl a { color:var(--text);text-decoration:none; } .th-hl a:hover { color:var(--accent); }
     .th-admin summary { list-style:none; } .th-admin summary::-webkit-details-marker { display:none; }
@@ -2894,7 +2896,7 @@ function thRank() {
   const rows = thVis().map(g => ({ g, h: thAt(g, t) })).filter(r => r.h).sort((a, b) => (b.h[TH.y] ?? -1e9) - (a.h[TH.y] ?? -1e9));
   document.getElementById('th-lt').textContent = `Rangliste nach ${TH_AX[TH.y]}`;
   document.getElementById('th-rk').innerHTML = rows.map(({ g, h }) => `<tr data-k="${thEsc(thKey(g))}" class="${thKey(g) === TH.sel ? 'sel' : ''}">
-    <td>${thEsc(thKey(g))}${(g.signale || []).length && t === last ? ` <span class="badge badge-amber">${g.signale.map(r => TH_RULE[r] || r).join(', ')}</span>` : ''}<span class="muted">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel</span></td>
+    <td>${thEsc(thKey(g))}${(g.signale || []).length && t === last ? ` <span class="badge badge-amber">${g.signale.map(r => TH_RULE[r] || r).join(', ')}</span>` : ''}${g.spekulativ && t === last ? ' <span class="badge badge-red" title="Gesamt-Median ≥ 15 pp über dem Median der handelbaren Titel">Spekulation</span>' : ''}<span class="muted">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · handelbar ${g.handel?.n ?? '—'}</span></td>
     <td class="${thCls(h.w)}">${thFmt(h.w)}</td><td class="${thCls(h.m)}">${thFmt(h.m)}</td><td class="${thCls(h.q)}">${thFmt(h.q)}</td>
     <td>${t === last ? g.weeks + '/4' : '—'}</td><td>${h.b50 ?? '—'} %</td></tr>`).join('');
 }
@@ -2905,9 +2907,10 @@ function thDetail() {
   const n = g.now;
   document.getElementById('th-dm').innerHTML = `<div class="card-title">${thEsc(thKey(g))}</div>
     <div class="th-sub" style="margin:-8px 0 12px">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · über 21 EMA ${n.b21} % · über 50 SMA ${n.b50} % · 1M &gt; QQQ ${n.pos} % · Träger ${thEsc(g.traeger.s)} (${thFmt(g.traeger.gap)} pp über Median)</div>
-    <div style="overflow-x:auto"><table class="th-tbl"><thead><tr><th>Titel</th><th>1W</th><th>1M</th><th>3M</th><th>&gt;21</th><th>&gt;50</th></tr></thead><tbody>
-    ${g.members.map(r => `<tr><td>${thEsc(r.s)}<span class="muted">${thEsc(r.name)}</span></td><td class="${thCls(r.w)}">${thFmt(r.w)}</td><td class="${thCls(r.m)}">${thFmt(r.m)}</td><td class="${thCls(r.q)}">${thFmt(r.q)}</td><td>${r.a21 ? 'ja' : 'nein'}</td><td>${r.a50 ? 'ja' : 'nein'}</td></tr>`).join('')}
-    </tbody></table></div><div class="th-note">Mitglieder: Stand Close ${thD(TH.P.stand)}, relativ zum QQQ in pp.</div>`;
+    <div class="th-hbox">${g.handel?.n ? `<b>Handelbar ${g.handel.n} von ${g.n}</b> · Median nur dieser Titel: 1W ${thFmt(g.handel.w)} · 1M ${thFmt(g.handel.m)} · 3M ${thFmt(g.handel.q)} pp${g.spekulativ ? ' · <span class="th-neg">die Spekulation trägt den Korb, nicht die handelbaren Titel</span>' : ''}` : `<b>Kein Titel handelbar</b> (Kurs &gt; ${TH.P.rules?.handel_preis ?? 10} $ und Umsatz &gt; ${TH.P.rules?.handel_dvol_mio ?? 50} Mio. $) · nur beobachten`}</div>
+    <div style="overflow-x:auto"><table class="th-tbl"><thead><tr><th>Titel</th><th>Kurs</th><th>Umsatz</th><th>1W</th><th>1M</th><th>3M</th><th>&gt;21</th><th>&gt;50</th></tr></thead><tbody>
+    ${g.members.map(r => `<tr class="${r.handel === false ? 'th-dim' : ''}"><td>${thEsc(r.s)}${r.handel ? ' <span class="badge badge-green">handelbar</span>' : ''}<span class="muted">${thEsc(r.name)}</span></td><td>${r.px != null ? r.px.toFixed(2).replace('.', ',') : '—'}</td><td>${r.dv != null ? Math.round(r.dv) + ' Mio.' : '—'}</td><td class="${thCls(r.w)}">${thFmt(r.w)}</td><td class="${thCls(r.m)}">${thFmt(r.m)}</td><td class="${thCls(r.q)}">${thFmt(r.q)}</td><td>${r.a21 ? 'ja' : 'nein'}</td><td>${r.a50 ? 'ja' : 'nein'}</td></tr>`).join('')}
+    </tbody></table></div><div class="th-note">Mitglieder: Stand Close ${thD(TH.P.stand)}, Renditen relativ zum QQQ in pp, Umsatz = Ø Dollarvolumen 20 Tage. Handelbar = Kurs über ${TH.P.rules?.handel_preis ?? 10} $ und Umsatz über ${TH.P.rules?.handel_dvol_mio ?? 50} Mio. $ (deine Watchlist-Kriterien). Blass = nur Messobjekt.</div>`;
   const nw = (g.news || []).map(x => `<div class="th-news"><b>${thD(x.d)}</b> ${thEsc(x.t)}${x.status === 'auto' ? ' <span class="badge badge-amber">ungeprüft</span>' : ''}<span class="th-small">Vorlauf bis ${thD(x.vor)}: 1W ${thFmt(x.w_vor)} pp, 1M ${thFmt(x.m_vor)} pp · seitdem ${thFmt(x.danach)} pp gg. QQQ · <a href="${thEsc(x.src)}" target="_blank" rel="noopener">Quelle</a></span></div>`).join('');
   const hl = (g.headlines || []).map(h => `<div class="th-hl"><span class="th-small">${thD(h.d)} · ${thEsc(h.pub)} · ${h.tickers.map(thEsc).join(', ')}</span>${h.gemeinsam ? '<span class="badge badge-blue">mehrere Titel</span> ' : ''}<a href="${thEsc(h.url)}" target="_blank" rel="noopener">${thEsc(h.t)}</a></div>`).join('');
   const fk = (g.faktor || []).length
@@ -2924,18 +2927,19 @@ function thSignals() {
   if (!S.length) { el.innerHTML = '<div class="card-title">Signale</div><p class="th-sub">Noch keine Signale.</p>'; return; }
   const valid = S.filter(s => !s.rueckschau);
   const stat = rule => {
-    const xs = valid.filter(s => !rule || s.rule === rule).map(s => s.forward?.['10']).filter(v => v != null).sort((a, b) => a - b);
+    const pick = rule === 'handel' ? s => s.nur_beobachten === false : rule === 'beob' ? s => s.nur_beobachten === true : s => !rule || s.rule === rule;
+    const xs = valid.filter(pick).map(s => s.forward?.['10']).filter(v => v != null).sort((a, b) => a - b);
     if (!xs.length) return ['—', 'noch keine Daten'];
     const md = xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2;
     return [`${thFmt(md)} pp`, `${Math.round(100 * xs.filter(v => v > 0).length / xs.length)} % positiv · n=${xs.length}`];
   };
   el.innerHTML = `<div class="card-title">Signale und Rückblick</div>
-    <div class="th-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${['', ...Object.keys(TH_RULE)].map(r => { const [v, t] = stat(r); return `<div class="th-kpi" style="background:var(--card2);border-radius:var(--radius-sm);padding:10px 12px"><b style="font-size:16px">${v}</b><span>${r ? TH_RULE[r] : 'Alle Signale'} · Median nach 10 Tagen<br>${t}</span></div>`; }).join('')}</div>
+    <div class="th-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${['', ...Object.keys(TH_RULE), 'handel', 'beob'].map(r => { const [v, t] = stat(r); const lbl = r === 'handel' ? 'Mit ≥ 2 handelbaren Titeln' : r === 'beob' ? 'Nur beobachten' : r ? TH_RULE[r] : 'Alle Signale'; return `<div class="th-kpi" style="background:var(--card2);border-radius:var(--radius-sm);padding:10px 12px"><b style="font-size:16px">${v}</b><span>${lbl} · Median nach 10 Tagen<br>${t}</span></div>`; }).join('')}</div>
     <div class="th-list" style="max-height:420px"><table class="th-tbl"><thead><tr><th>Signal</th><th>Datum</th><th>+5 T</th><th>+10 T</th><th>+20 T</th></tr></thead><tbody>
-    ${S.map(s => `<tr data-k="${thEsc(s.sub)}"><td>${thEsc(s.sub)} <span class="badge badge-amber">${TH_RULE[s.rule] || thEsc(s.rule)}</span>${s.rueckschau ? ' <span class="badge badge-gray" title="Korb wurde erst nach diesem Datum angelegt">Rückschau</span>' : ''}<span class="muted">${thEsc(s.text)}</span></td>
+    ${S.map(s => `<tr data-k="${thEsc(s.sub)}"><td>${thEsc(s.sub)} <span class="badge badge-amber">${TH_RULE[s.rule] || thEsc(s.rule)}</span>${s.rueckschau ? ' <span class="badge badge-gray" title="Korb wurde erst nach diesem Datum angelegt">Rückschau</span>' : ''}${s.nur_beobachten ? ' <span class="badge badge-gray" title="weniger als 2 handelbare Titel">nur beobachten</span>' : ''}<span class="muted">${thEsc(s.text)}</span></td>
       <td>${thD(s.d)}</td>${['5', '10', '20'].map(k => `<td class="${thCls(s.forward?.[k])}">${thFmt(s.forward?.[k])}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>
-    <div class="th-note">Rückblick = Median der beim Signal eingefrorenen Mitglieder relativ zum QQQ, ab dem Schlusskurs des Signaltags. Rückschau-Signale (Korb erst danach angelegt) zählen nicht in die Quoten. Ein Signal ist ein Hinweis, wo du suchen solltest, kein Kaufsignal.</div>`;
+    <div class="th-note">Rückblick = Median der beim Signal eingefrorenen Mitglieder relativ zum QQQ, ab dem Schlusskurs des Signaltags. Rückschau-Signale (Korb erst danach angelegt) zählen nicht in die Quoten. „Nur beobachten“ = weniger als 2 handelbare Titel; die getrennte Quote zeigt, ob solche Signale trotzdem als Frühwarnung taugen. Ein Signal ist ein Hinweis, wo du suchen solltest, kein Kaufsignal.</div>`;
 }
 
 // ── Pflege: Koerbe, Regeln, News (wirken beim naechsten Lauf) ──
@@ -2980,6 +2984,10 @@ function thAdmin() {
       <div class="field"><label title="Anteil über 50 SMA steigt auf mindestens …">Breite: hoch (%)</label><input type="number" id="th-r-bh" value="${R.breite_hoch ?? 80}" step="5"></div>
       <div class="field"><label title="… nachdem er vor 5 Tagen unter diesem Wert lag">Breite: vorher unter (%)</label><input type="number" id="th-r-bt" value="${R.breite_tief ?? 50}" step="5"></div>
     </div>
+    <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end;margin-top:12px">
+      <div class="field"><label title="Titel gilt als handelbar ab diesem Kurs">Handelbar: Kurs über ($)</label><input type="number" id="th-r-hpx" value="${R.handel_preis ?? 10}" step="1" min="0"></div>
+      <div class="field"><label title="… und diesem Ø-Dollarvolumen der letzten 20 Tage">Handelbar: Umsatz über (Mio. $)</label><input type="number" id="th-r-hdv" value="${R.handel_dvol_mio ?? 50}" step="5" min="0"></div>
+    </div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="th-r-kippt" ${R.kippt !== false ? 'checked' : ''} style="width:auto"> Kippt: Signal, wenn ein Führungskorb mit 1M unter den QQQ fällt</label>
     <button class="btn btn-primary btn-sm" id="th-r-go" style="margin-top:8px">Regeln speichern</button>
     <div class="card-title" style="margin-top:22px">Datierte News (Katalysatoren)</div>
@@ -3017,7 +3025,7 @@ function thAdmin() {
   };
   el.querySelector('#th-r-go').onclick = () => {
     const num = id => +el.querySelector(id).value;
-    TH.cfg.rules = { sprung_1w: num('#th-r-sprung'), wochen_min: Math.min(4, Math.max(1, num('#th-r-wochen'))), breite_hoch: num('#th-r-bh'), breite_tief: num('#th-r-bt'), kippt: el.querySelector('#th-r-kippt').checked };
+    TH.cfg.rules = { sprung_1w: num('#th-r-sprung'), wochen_min: Math.min(4, Math.max(1, num('#th-r-wochen'))), breite_hoch: num('#th-r-bh'), breite_tief: num('#th-r-bt'), kippt: el.querySelector('#th-r-kippt').checked, handel_preis: num('#th-r-hpx'), handel_dvol_mio: num('#th-r-hdv') };
     thSaveCfg('Regeln gespeichert · gelten ab dem nächsten Lauf');
   };
   el.querySelectorAll('[data-nact]').forEach(b => b.onclick = () => {

@@ -18,7 +18,9 @@ Signale (nur Sub-Themes, nur beim Ueberschreiten — kein taegliches Wiederholen
   misst danach 5/10/20 Handelstage den Korb-Median relativ zum QQQ ab dem Signal-Close.
 Schlagzeilen: Yahoo-News je Mitglied fuer Koerbe mit neuem Signal + Top 5 nach 1W; eine Meldung,
   die bei >= 2 Mitgliedern auftaucht, ist ein Katalysator-Kandidat.
-Filter: Ø-Dollarvolumen 20T < 5 Mio. $ → raus. Deal-Verdacht (ADR20 < 1 % UND 20T-Spanne < 3 %) → raus.
+Filter: Ø-Dollarvolumen 20T < 5 Mio. $ → raus (Messbestand). Handelbar = Kurs > handel_preis UND Ø-$-Vol > handel_dvol_mio
+  (Default 10 $ / 50 Mio. $ wie Daniels Watchlist); Signal mit < 2 handelbaren Titeln = 'nur beobachten'.
+  Deal-Verdacht (ADR20 < 1 % UND 20T-Spanne < 3 %) → raus.
 """
 import json
 import re
@@ -190,6 +192,13 @@ def main():
             excluded[s] = f"Deal-Verdacht (ADR {adr:.2f} %, Spanne {span:.1f} %)"
     live = [s for s in T if s not in excluded]
 
+    # Handelbar nach Daniels Watchlist-Kriterien (trading_rules.json screening): Kurs > 10 $, Ø-$-Vol 20T > 50 Mio.
+    H_PX, H_DV = rules.get("handel_preis", 10), rules.get("handel_dvol_mio", 50)
+    def liq(s):
+        dvs = [x for x in T[s]["dv"][-20:] if x is not None]
+        return T[s]["c"][last], (st.mean(dvs) / 1e6 if dvs else 0)
+    HANDEL = {s: (liq(s)[0] > H_PX and liq(s)[1] > H_DV) for s in live}
+
     def mstat(s, i):
         t, c = T[s], T[s]["c"][i]
         return {"w": rel(s, i, 5), "m": rel(s, i, 21), "q": rel(s, i, 63),
@@ -220,14 +229,19 @@ def main():
             continue
         hist = [dict(d=dates[i], **agg(mem, i)) for i in idx]
         now = hist[-1]
-        mrows = [dict(s=s, name=names.get(s, ""), **{k: (None if v is None else round(v, 2)) if k in "wmq" else v
-                                                         for k, v in mstat(s, last).items()}) for s in mem]
+        mrows = [dict(s=s, name=names.get(s, ""), px=round(liq(s)[0], 2), dv=round(liq(s)[1], 1), handel=HANDEL[s],
+                      **{k: (None if v is None else round(v, 2)) if k in "wmq" else v
+                         for k, v in mstat(s, last).items()}) for s in mem]
+        hmem = [s for s in mem if HANDEL[s]]
+        now_h = dict(n=len(hmem), **{k: v for k, v in agg(hmem, last).items() if k in ("w", "m", "q")}) if hmem else dict(n=0)
+        # Spekulation traegt den Korb: Gesamt-Median liegt >= 15 pp ueber dem Median der handelbaren Titel
+        spek = bool(hmem) and (now["m"] or 0) > 0 and (now["m"] or 0) - (now_h.get("m") or 0) >= 15
         mrows.sort(key=lambda r: -(r["m"] if r["m"] is not None else -999))
         daily = [med(((T[s]["c"][i] / T[s]["c"][i - 1] - 1) * 100) if T[s]["c"][i] and T[s]["c"][i - 1] else None
                      for s in mem) for i in range(N - 60, N)]
         out.append(dict(theme=th, sub=sub, n=len(mem), seit=seit, now=now, hist=hist, weeks=weeks_at(mem, last),
                         traeger=dict(s=mrows[0]["s"], gap=round((mrows[0]["m"] or 0) - (now["m"] or 0), 2)),
-                        members=mrows, _mem=mem, _daily=daily))
+                        members=mrows, handel=now_h, spekulativ=spek, _mem=mem, _daily=daily))
 
     # News-Vorlauf
     for g in out:
@@ -264,7 +278,8 @@ def main():
             cand.append(("kippt", f"1M rel. QQQ fällt unter 0 ({now['m']:+.1f} pp) nach {wk_prev}/4 Wochen Führung"))
         for rule, text in cand:
             sig_new.append(dict(id=f"{stand}_{slug(g['sub'])}_{rule}", d=stand, theme=g["theme"], sub=g["sub"], rule=rule,
-                                text=text, members=mem, rueckschau=stand < g["seit"], werte=dict(w=now["w"], m=now["m"], q=now["q"], b50=now["b50"],
+                                text=text, members=mem, rueckschau=stand < g["seit"],
+                                handelbar=[s for s in mem if HANDEL[s]], nur_beobachten=sum(HANDEL[s] for s in mem) < 2, werte=dict(w=now["w"], m=now["m"], q=now["q"], b50=now["b50"],
                                                                      weeks=g["weeks"]), forward={}))
         g["signale"] = [s["rule"] for s in sig_new if s["sub"] == g["sub"]]
 
@@ -328,9 +343,10 @@ def _print(p):
     rows = sorted([g for g in p["groups"] if g["sub"] and not g.get("zuwenig")], key=lambda g: -(g["now"]["m"] or -999))
     print(f"Stand Close {p['stand']} · {p['n_tickers']} Titel · Top 5 nach 1M:")
     for g in rows[:5]:
-        print(f"  {g['sub']}: 1W {f(g['now']['w'])} · 1M {f(g['now']['m'])} · {g['weeks']}/4 Wochen")
+        print(f"  {g['sub']}: 1W {f(g['now']['w'])} · 1M {f(g['now']['m'])} · {g['weeks']}/4 Wochen · handelbar {g['handel']['n']}/{g['n']}"
+              + (f" (1M {f(g['handel'].get('m'))})" if g['handel']['n'] else "") + (" · Spekulation trägt" if g['spekulativ'] else ""))
     for s in p["signals_new"]:
-        print(f"SIGNAL {s['sub']} [{s['rule']}] {s['text']}")
+        print(f"SIGNAL {s['sub']} [{s['rule']}] {s['text']}" + (" · nur beobachten" if s["nur_beobachten"] else ""))
     if p["signals_update"]:
         print(f"Rückblick aktualisiert: {len(p['signals_update'])} Signale")
     if p["excluded"]:
