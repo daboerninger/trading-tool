@@ -31,8 +31,15 @@
     .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 24px; height: 54px; background: var(--card); border-bottom: 1px solid var(--border); flex-shrink: 0; position: relative; }
     .topbar-brand { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; }
 
+    /* Kopf (Topbar + Reiter) bleibt beim Scrollen stehen (4.12.2026) */
+    .app-head { position: sticky; top: 0; z-index: 100; }
+
     /* Tabs */
-    .tab-nav { display: flex; gap: 2px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .tab-nav { display: flex; align-items: center; gap: 2px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .tab-sep { width: 1px; height: 18px; background: var(--border); margin: 0 6px; flex-shrink: 0; }
+    .tab-count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--card2); color: var(--text-dim); font-family: 'DM Mono', monospace; font-size: 11px; line-height: 18px; text-align: center; }
+    .tab-count:empty { display: none; }
+    .tab-btn.active .tab-count { background: var(--accent-dim); color: var(--accent); }
     .tab-btn { padding: 12px 18px; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-muted); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: color .15s, border-color .15s; white-space: nowrap; }
     .tab-btn:hover { color: var(--text); }
     .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
@@ -64,9 +71,10 @@
     /* Buttons */
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 16px; border: none; border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: opacity .15s; white-space: nowrap; }
     .btn:hover { opacity: .85; } .btn:disabled { opacity: .4; cursor: not-allowed; }
-    .btn-primary { background: var(--accent); color: #fff; }
+    /* Dunkle Schrift auf farbigen Flaechen: weiss hatte auf Blau 3,2:1 und auf Rot 2,8:1 (4.12.2026) */
+    .btn-primary { background: var(--accent); color: #0D0F14; }
     .btn-success { background: var(--green); color: #0D0F14; }
-    .btn-danger  { background: var(--red); color: #fff; }
+    .btn-danger  { background: var(--red); color: #0D0F14; }
     .btn-ghost   { background: var(--card2); color: var(--text-dim); border: 1px solid var(--border); }
     .btn-sm { padding: 5px 10px; font-size: 12px; }
     .w-full { width: 100%; }
@@ -169,7 +177,7 @@
     /* Toast */
     #toast-container { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 2000; }
     .toast { padding: 12px 18px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; animation: slideIn .2s ease; max-width: 300px; }
-    .toast.success { background: var(--green); color: #0D0F14; } .toast.error { background: var(--red); color: #fff; } .toast.info { background: var(--accent); color: #fff; }
+    .toast.success { background: var(--green); color: #0D0F14; } .toast.error { background: var(--red); color: #0D0F14; } .toast.info { background: var(--accent); color: #0D0F14; }
     @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 
     /* Misc */
@@ -204,7 +212,13 @@
     .tab-nav { overflow-x: auto; scrollbar-width: none; }
     .tab-nav::-webkit-scrollbar { display: none; }
     .kandidaten-table-wrap { overflow-x: auto; }
-    .motto-mobile { display: none; }
+    /* Mobil: Verlaufsrand rechts zeigt, dass die Reiterleiste weitergeht */
+    @media (max-width: 600px) {
+      .tab-nav { padding: 0 8px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+      .tab-sep { margin: 0 2px; }
+    }
+    /* Zahl und Einheit nicht umbrechen („162,66 €“) */
+    td.mono { white-space: nowrap; }
     /* Kurs-Live-Anzeige */
     .kurs-section { display:flex;align-items:center;gap:16px;padding:10px 0 2px;border-top:1px solid var(--border);margin-top:10px;flex-wrap:wrap; }
     .kurs-pnl { display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start; }
@@ -221,9 +235,6 @@
       .pos-bar-outer { margin:22px 0 32px; }
       .kurs-section { flex-direction:column;align-items:flex-start;gap:10px; }
       .kurs-pnl { gap:12px; }
-    }
-    @media (max-width: 600px) {
-      .motto-mobile { display: block; text-align: center; font-size: 11px; color: var(--text-muted); font-style: italic; padding: 6px 12px; background: var(--card); border-bottom: 1px solid var(--border); }
     }
     /* Reiter Themes — Sub-Theme-Koerbe (Daten: themes/run.sh → Firestore users/{uid}/themes/latest) */
     .th-head { display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px; }
@@ -296,6 +307,7 @@
 </div>
 
 <div id="app" style="display:none">
+  <div class="app-head">
   <header class="topbar">
     <div class="topbar-brand">Trading Tool</div>
     <div class="topbar-motto" style="position:absolute;left:50%;transform:translateX(-50%);font-size:13px;color:var(--text-muted);font-style:italic;letter-spacing:0.3px">
@@ -308,15 +320,19 @@
     </div>
   </header>
 
-  <div class="motto-mobile">Discipline isn't a talent. It's a daily decision.</div>
+  <!-- Reihenfolge nach Tagesablauf: Markt · Vorbereiten · Halten · Auswerten (4.12.2026). Startseite bleibt Positionen. -->
   <nav class="tab-nav">
-    <button class="tab-btn active" data-tab="positions">Positionen</button>
+    <button class="tab-btn" data-tab="themes">Themes</button>
+    <span class="tab-sep"></span>
+    <button class="tab-btn" data-tab="kandidaten">Kandidaten<span class="tab-count" id="cnt-kandidaten"></span></button>
     <button class="tab-btn" data-tab="calc">Rechner</button>
-    <button class="tab-btn" data-tab="kandidaten">Kandidaten</button>
+    <span class="tab-sep"></span>
+    <button class="tab-btn active" data-tab="positions">Positionen<span class="tab-count" id="cnt-positions"></span></button>
+    <span class="tab-sep"></span>
     <button class="tab-btn" data-tab="journal">Journal</button>
     <button class="tab-btn" data-tab="stats">Stats</button>
-    <button class="tab-btn" data-tab="themes">Themes</button>
   </nav>
+  </div>
 
   <main class="main-content">
     <div id="tab-calc"        class="tab-panel"></div>
@@ -331,8 +347,13 @@
 <!-- Modals (global) -->
 <div class="modal-overlay" id="modal-teilverkauf">
   <div class="modal">
-    <div class="modal-title">Teilverkauf erfassen</div>
-    <div class="field mb-12"><label>Anzahl Aktien</label><input type="number" id="tv-shares" placeholder="25"></div>
+    <div class="modal-title" id="tv-title">Teilverkauf</div>
+    <div class="field mb-12"><label>Stück</label>
+      <div style="display:flex;gap:6px"><input type="number" id="tv-shares" min="1" step="1" style="flex:1">
+        <button type="button" class="btn btn-ghost btn-sm" data-tv-frac="0.5">Hälfte</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-tv-frac="0.3334">Drittel</button></div>
+      <div id="tv-hint" style="font-size:11px;color:var(--text-muted);margin-top:4px"></div>
+    </div>
     <div class="field mb-12"><label>Verkaufskurs (€)</label><input type="number" id="tv-kurs" step="0.01"></div>
     <div class="field mb-12"><label>Datum</label><input type="date" id="tv-datum"></div>
     <div class="modal-actions">
@@ -344,7 +365,7 @@
 
 <div class="modal-overlay" id="modal-erfassen">
   <div class="modal">
-    <div class="modal-title">Position erfassen</div>
+    <div class="modal-title" id="ef-title">Position erfassen</div>
     <div class="field mb-12">
       <label>Tatsächlicher Kaufkurs (€)</label>
       <input type="number" id="ef-kurs" step="0.01">
@@ -360,8 +381,9 @@
 
 <div class="modal-overlay" id="modal-close-pos">
   <div class="modal">
-    <div class="modal-title">Position schließen</div>
-    <div class="field mb-12"><label>Exit-Kurs (€)</label><input type="number" id="cp-kurs" step="0.01"></div>
+    <div class="modal-title" id="cp-title">Position schließen</div>
+    <div class="field mb-12"><label>Exit-Kurs (€)</label><input type="number" id="cp-kurs" step="0.01">
+      <div id="cp-preview" style="font-family:'DM Mono',monospace;font-size:13px;margin-top:6px;min-height:18px"></div></div>
     <div class="field mb-12"><label>Exit-Datum</label><input type="date" id="cp-datum"></div>
     <div class="field mb-12">
       <label>Exit-Grund</label>
@@ -375,14 +397,14 @@
     <div class="field mb-12"><label>Lernpunkt</label><textarea id="cp-lernpunkt" rows="2" placeholder="Was habe ich gelernt?"></textarea></div>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="btn-cp-cancel">Abbrechen</button>
-      <button class="btn btn-danger" id="btn-cp-save">Position schließen</button>
+      <button class="btn btn-primary" id="btn-cp-save">Position schließen</button>
     </div>
   </div>
 </div>
 
 <div class="modal-overlay" id="modal-pass-grund">
   <div class="modal">
-    <div class="modal-title">Passed: <span id="pg-ticker" style="color:var(--accent)"></span></div>
+    <div class="modal-title">Pass · <span id="pg-ticker" style="color:var(--accent)"></span></div>
     <div class="field mb-12">
       <label>Warum gepasst?</label>
       <textarea id="pg-grund" rows="3" placeholder="z.B. Setup nicht sauber, Markt schwach, zu spät, kein klarer Trigger..."></textarea>
@@ -393,7 +415,7 @@
     </div>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="btn-pass-cancel">Abbrechen</button>
-      <button class="btn btn-ghost" id="btn-pass-save" style="color:var(--text);border-color:var(--text-muted)">Pass speichern</button>
+      <button class="btn btn-primary" id="btn-pass-save">Pass speichern</button>
     </div>
   </div>
 </div>
@@ -495,6 +517,9 @@ async function loadFromFirestore() {
     }
     const depotSnap = await getDoc(doc(db, 'users', uid, 'settings', 'depot'));
     if (depotSnap.exists()) localStorage.setItem('tt_depot', depotSnap.data().value);
+    // 4.12.2026: Kapitalgrenze wurde nur geschrieben, nie geladen — auf einem anderen Geraet galt wieder 25 %.
+    const capSnap = await getDoc(doc(db, 'users', uid, 'settings', 'poscap'));
+    if (capSnap.exists() && +capSnap.data().value > 0) localStorage.setItem('tt_poscap', capSnap.data().value);
     const notesSnap = await getDoc(doc(db, 'users', uid, 'settings', 'review_notes'));
     reviewNotes = (notesSnap.exists() && notesSnap.data().windows) ? notesSnap.data().windows : {};
     setBackupStatus('', '');
@@ -517,8 +542,15 @@ function setBackupStatus(msg, color) {
 // ═══════════════════════════════════════════════════════════════════════════════
 const LS = {
   get:  k    => JSON.parse(localStorage.getItem(k) || '[]'),
-  set:  (k,v) => localStorage.setItem(k, JSON.stringify(v)),
+  set:  (k,v) => { localStorage.setItem(k, JSON.stringify(v)); updateTabCounts(); },
 };
+
+// Zaehler an den Reitern Kandidaten und Positionen (leer = ausgeblendet)
+function updateTabCounts() {
+  const set = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n > 0 ? n : ''; };
+  set('cnt-kandidaten', LS.get(KEY_KANDIDATEN).filter(k => k.status === 'kandidat').length);
+  set('cnt-positions',  LS.get(KEY_POS).filter(p => p.status === 'offen').length);
+}
 
 const KEY_POS        = 'tt_positions';
 const KEY_TRADES     = 'tt_trades';
@@ -605,6 +637,18 @@ document.getElementById('btn-pass-save').onclick   = () => {
 
 let _passConfirm = null;
 
+// Tastatur in Modals (4.12.2026): Esc schliesst, Enter speichert (nicht in Textfeldern).
+const MODAL_SAVE = { 'modal-teilverkauf': 'btn-tv-save', 'modal-erfassen': 'btn-ef-save',
+                     'modal-close-pos': 'btn-cp-save', 'modal-pass-grund': 'btn-pass-save' };
+document.addEventListener('keydown', e => {
+  const open = document.querySelector('.modal-overlay.open');
+  if (!open) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeModal(open.id); }
+  else if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON' && MODAL_SAVE[open.id]) {
+    e.preventDefault(); document.getElementById(MODAL_SAVE[open.id]).click();
+  }
+});
+
 function openPassModal(ticker, fomoDefault, onConfirm) {
   document.getElementById('pg-ticker').textContent = ticker;
   document.getElementById('pg-grund').value = '';
@@ -624,13 +668,32 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 });
 
 function activateTab(tabId) {
+  const wechsel = !document.getElementById(`tab-${tabId}`)?.classList.contains('active');
   document.querySelectorAll('.tab-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.tab === tabId)
   );
   document.querySelectorAll('.tab-panel').forEach(p =>
     p.classList.toggle('active', p.id === `tab-${tabId}`)
   );
-  if (!initialized[tabId]) {
+  // Neuer Reiter beginnt oben (vorher blieb die Scrollposition des alten Reiters stehen)
+  // und der aktive Reiter wird in der mobil seitlich scrollenden Leiste sichtbar gemacht.
+  if (wechsel) {
+    window.scrollTo(0, 0); document.body.scrollTop = 0; document.documentElement.scrollTop = 0;
+    const nav = document.querySelector('.tab-nav'), b = nav?.querySelector(`[data-tab="${tabId}"]`);
+    if (nav && b && (b.offsetLeft < nav.scrollLeft || b.offsetLeft + b.offsetWidth > nav.scrollLeft + nav.clientWidth))
+      nav.scrollLeft = b.offsetLeft - 16;
+  }
+  if (initialized[tabId]) {
+    // Bereits gebaute Reiter bei jedem Wechsel mit dem aktuellen Stand neu zeichnen. Vorher
+    // fehlte z. B. ein gerade geschlossener Trade bis zum Neuladen in Journal und Stats.
+    // Rechner (Eingaben bleiben erhalten) und Themes (eigene Daten) bewusst ausgenommen.
+    switch (tabId) {
+      case 'kandidaten': renderKandidaten(); break;
+      case 'positions':  renderPositions(); break;
+      case 'journal':    renderJournalTrades(); renderJournalPasses(); break;
+      case 'stats':      renderStats(); break;
+    }
+  } else {
     initialized[tabId] = true;
     switch (tabId) {
       case 'calc':        initCalc(); break;
@@ -691,8 +754,8 @@ function initCalc() {
           <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
             <div class="field"><label>Ticker</label><input type="text" id="c-ticker" placeholder="AAPL" style="text-transform:uppercase"></div>
             <div class="field"><label>Depot (€)</label><input type="number" id="c-depot" placeholder="50000"></div>
-            <div class="field"><label>Risk-Stufe</label>
-              <select id="c-risk"><option value="0.25">0.25%</option><option value="0.5" selected>0.50%</option><option value="0.75">0.75%</option></select>
+            <div class="field"><label>Risiko-Stufe</label>
+              <select id="c-risk"><option value="0.25">0,25%</option><option value="0.5" selected>0,50%</option><option value="0.75">0,75%</option></select>
             </div>
             <div class="field"><label>Max. Position (% Depot)</label><input type="number" id="c-poscap" value="25" step="1" min="1" max="100"></div>
           </div>
@@ -767,7 +830,7 @@ function initCalc() {
         <div class="card calc-section">
           <div class="card-title">Setup Details</div>
           <div class="grid-3">
-            <div class="field"><label>Setup-Grad — <strong>deine</strong> Einschätzung</label>
+            <div class="field"><label>Grad — <strong>deine</strong> Einschätzung</label>
               <select id="c-setup"><option value="A">A — Top Setup</option><option value="B" selected>B — Standard</option><option value="C">C — Spekulativ</option></select>
             </div>
             <div class="field"><label>Theme</label><input type="text" id="c-theme" placeholder="z.B. AI, Energy..."></div>
@@ -827,10 +890,10 @@ function initCalc() {
         <div class="card-title">Ergebnis</div>
         <div class="result-row"><span class="result-label">Limit-Kurs</span><span class="result-value accent" id="r-limit">—</span></div>
         <div class="result-row"><span class="result-label">Stopp-Kurs</span><span class="result-value red" id="r-stopp">—</span></div>
-        <div class="result-row"><span class="result-label">Risk / Aktie</span><span class="result-value" id="r-rps">—</span></div>
-        <div class="result-row"><span class="result-label">Anzahl Aktien</span><span class="result-value big accent" id="r-shares">—</span></div>
+        <div class="result-row"><span class="result-label">Risiko / Stück</span><span class="result-value" id="r-rps">—</span></div>
+        <div class="result-row"><span class="result-label">Stück</span><span class="result-value big accent" id="r-shares">—</span></div>
         <div class="result-row"><span class="result-label">Positionsgröße</span><span class="result-value" id="r-possize">—</span></div>
-        <div class="result-row"><span class="result-label">Risk (€)</span><span class="result-value amber" id="r-riskeur">—</span></div>
+        <div class="result-row"><span class="result-label">Risiko (€)</span><span class="result-value amber" id="r-riskeur">—</span></div>
         <div id="r-cap" style="display:none;padding:8px 10px;border-radius:var(--radius-sm);background:var(--amber-dim);color:var(--amber);font-size:12px;margin:6px 0"></div>
         <div class="result-row"><span class="result-label">1R Ziel</span><span class="result-value green" id="r-1r">—</span></div>
         <div class="result-row"><span class="result-label">2R Ziel</span><span class="result-value green" id="r-2r">—</span></div>
@@ -855,8 +918,8 @@ function initCalc() {
           <button class="btn btn-ghost w-full" id="btn-kandidat">Zu Kandidaten</button>
           <button class="btn btn-ghost w-full" id="btn-kandidat-cancel" style="display:none">Bearbeiten abbrechen</button>
           <div style="display:flex;gap:6px" id="calc-trade-row">
-            <button class="btn btn-primary" id="btn-trade" style="flex:1">Trade erfassen</button>
-            <button class="btn btn-ghost" id="btn-pass" style="flex:1">Passed Trade</button>
+            <button class="btn btn-primary" id="btn-trade" style="flex:1" title="Ohne Umweg über die Kandidaten als offene Position speichern">Direkt als Position</button>
+            <button class="btn btn-ghost" id="btn-pass" style="flex:1">Pass</button>
           </div>
         </div>
       </div>
@@ -1254,13 +1317,13 @@ function recalc() {
     { pass: stopp > 0 && entry > 0 && stopp < entry, warn: stopp >= entry && stopp > 0,  label: 'Stopp < Entry' },
     { pass: riskPerShare > 0 && entry > 0 && riskPerShare/entry < 0.08,
       warn: riskPerShare > 0 && entry > 0 && riskPerShare/entry >= 0.08,
-      label: `Risk/Share < 8% ${riskPerShare > 0 && entry > 0 ? '('+fmt(riskPerShare/entry*100,1)+'%)' : ''}` },
+      label: `Risiko/Stück < 8% ${riskPerShare > 0 && entry > 0 ? '('+fmt(riskPerShare/entry*100,1)+'%)' : ''}` },
     { pass: depot > 0 && posSize > 0 && posSize/depot <= posCap/100 + 1e-9,
       label: `Position ≤ ${fmt(posCap,0)}% Depot ${posSize > 0 && depot > 0 ? '('+fmt(posSize/depot*100,1)+'%)' : ''}` },
     { pass: calcState.edgeCount >= 5, warn: calcState.edgeCount >= 3 && calcState.edgeCount < 5,
       label: `Edge Count ≥ 5 (${calcState.edgeCount})` },
-    ...(atr > 0 ? [{ pass: atr >= 2, warn: atr >= 1 && atr < 2, label: `ATR% ≥ 2% (${atr}%)` }] : []),
-    { pass: riskStufe <= 0.5, warn: riskStufe === 0.75, label: `Risk-Stufe angemessen (${riskStufe}%)` },
+    ...(atr > 0 ? [{ pass: atr >= 2, warn: atr >= 1 && atr < 2, label: `ATR% ≥ 2% (${fmt(atr,2)}%)` }] : []),
+    { pass: riskStufe <= 0.5, warn: riskStufe === 0.75, label: `Risiko-Stufe angemessen (${fmt(riskStufe,2)}%)` },
   ];
 
   document.getElementById('checks-list').innerHTML = checks.map(c => `
@@ -1282,7 +1345,7 @@ function saveTrade() {
   if (!ticker)    return showToast('Ticker fehlt', 'error');
   if (!(limit > 0)) return showToast('Entry/Limit fehlt', 'error');
   if (!(stopp > 0)) return showToast('Stopp fehlt', 'error');
-  if (!(shares > 0)) return showToast('0 Aktien — Depot/Risk prüfen', 'error');
+  if (!(shares > 0)) return showToast('0 Stück — Depot/Risiko prüfen', 'error');
   if (edgeMulti > 1 && !multiGrund) return showToast('125 % braucht eine Begründung — vorher, nicht nachher', 'error');
 
   const rps = limit - stopp;
@@ -1293,8 +1356,17 @@ function saveTrade() {
   const pos = {
     id:             genId(),
     ticker,
-    kaufdatum:      new Date().toISOString(),
+    // 4.12.2026: nur das Datum, wie beim Weg ueber den Kandidaten (vorher voller Zeitstempel)
+    kaufdatum:      new Date().toISOString().split('T')[0],
     entry:          +limit.toFixed(4),
+    // 4.12.2026 ergaenzt: diese Felder speicherte bisher nur der Weg ueber den Kandidaten.
+    // Ohne `modus` fehlt dem Trail-Prozess der Modus — dasselbe Leck wie bis 14.8.2026.
+    entry_trigger:  +calcState.entry.toFixed(4),
+    trigger_tages:  calcState.quick?.trigger_tages ?? +calcState.entry.toFixed(4),
+    lod:            +calcState.lod.toFixed(4),
+    limit_puffer:   calcState.limitPuffer,
+    stopp_puffer:   calcState.stoppPuffer,
+    modus:          document.getElementById('c-modus')?.value || '',
     aktien:         shares,
     stopp_hard:     +stopp.toFixed(4),
     stopp_066r:     +(stopp + rps * 0.34).toFixed(4),
@@ -1360,7 +1432,7 @@ function savePass() {
     const passes = LS.get(KEY_PASSES);
     passes.push(p);
     LS.set(KEY_PASSES, passes);
-    showToast(`${ticker} als Passed Trade gespeichert`, 'success');
+    showToast(`${ticker} als Pass gespeichert`, 'success');
     saveToFirestore('passes', p);
   });
 }
@@ -1448,7 +1520,7 @@ function saveKandidat() {
 function initKandidaten() {
   document.getElementById('tab-kandidaten').innerHTML = `
     <div class="section-header">
-      <span class="section-title">Trade Kandidaten</span>
+      <span class="section-title">Kandidaten</span>
       <span class="text-muted">Risk/ATR = ATR% ÷ Stopp% — größer ist besser · Minimum 1 · ≥2 ★ · ≥3 ★★ · &lt;1 kein Trade</span>
     </div>
     <div id="kandidaten-list"></div>`;
@@ -1482,13 +1554,13 @@ function renderKandidaten() {
         <thead><tr>
           <th>Ticker</th>
           <th>Datum</th>
-          <th>Setup</th>
-          <th>Kauf Trigger</th>
+          <th>Grad</th>
+          <th>Trigger</th>
           <th>Limit</th>
-          <th>Hard Stopp</th>
-          <th>Aktien</th>
+          <th>Stopp</th>
+          <th>Stück</th>
           <th>Pos. Größe</th>
-          <th>Risk € / Trade%</th>
+          <th>Risiko € (%)</th>
           <th>ATR%</th>
           <th style="min-width:90px">Risk/ATR</th>
           <th>Edge</th>
@@ -1521,7 +1593,7 @@ function renderKandidaten() {
               <td class="mono">${k.aktien || '—'}</td>
               <td class="mono">${k.pos_groesse ? fmt(k.pos_groesse)+' €' : '—'}</td>
               <td class="mono" style="color:var(--amber)">${fmt(k.risk_eur)} € <span style="color:var(--text-muted);font-size:11px">(${k.risk_share_pct ? fmt(k.risk_share_pct,2)+'%' : '—'})</span></td>
-              <td class="mono">${k.atr_pct ? k.atr_pct+'%' : '—'}</td>
+              <td class="mono">${k.atr_pct ? fmt(k.atr_pct,2)+'%' : '—'}</td>
               <td style="text-align:center">
                 <span style="font-family:'DM Mono',monospace;font-size:13px;font-weight:600;color:${raColor};padding:3px 8px;border-radius:4px;${raBg}">${raLabel}</span>
               </td>
@@ -1547,6 +1619,7 @@ function renderKandidaten() {
     btn.addEventListener('click', () => {
       const k = LS.get(KEY_KANDIDATEN).find(x => x.id === btn.dataset.id);
       if (!k) return;
+      document.getElementById('ef-title').textContent = `Position erfassen · ${k.ticker} (${k.aktien} Stk.)`;
       document.getElementById('ef-kurs').value  = k.entry.toFixed(2);
       document.getElementById('ef-datum').value = new Date().toISOString().split('T')[0];
       document.getElementById('ef-hint').textContent = `Geplanter Entry: ${fmt(k.entry)} € — bitte tatsächlichen Kaufkurs bestätigen oder anpassen.`;
@@ -1696,10 +1769,8 @@ function initPositions() {
   document.getElementById('tab-positions').innerHTML = `
     <div class="section-header">
       <span class="section-title">Offene Positionen</span>
-      <button class="btn btn-ghost btn-sm" id="btn-refresh-pos">Aktualisieren</button>
     </div>
     <div id="positions-list"></div>`;
-  document.getElementById('btn-refresh-pos').addEventListener('click', renderPositions);
   renderPositions();
 }
 
@@ -1730,8 +1801,8 @@ function renderPositions() {
             <div class="position-meta">
               <span>Kauf: ${fmtDate(p.kaufdatum)}</span>
               <span>Entry: ${fmt(p.entry)} €</span>
-              <span>${p.aktien} Aktien</span>
-              <span>Risk: <span style="color:var(--amber)">${fmt(p.risk_eur)} €</span> <span style="color:var(--text-muted)">(${p.entry && p.stopp_hard ? fmt((p.entry-p.stopp_hard)/p.entry*100,2)+'%' : '—'})</span></span>
+              <span>${p.aktien} Stück</span>
+              <span>Risiko: <span style="color:var(--amber)">${fmt(p.risk_eur)} €</span> <span style="color:var(--text-muted)">(${p.entry && p.stopp_hard ? fmt((p.entry-p.stopp_hard)/p.entry*100,2)+'%' : '—'})</span></span>
               ${pnlAbs !== null ? `<span style="color:${pnlCol};font-weight:600">${pnlAbs>=0?'+':''}${fmt(pnlAbs)} € / ${pnlPct>=0?'+':''}${fmt(pnlPct,2)}% <span style="font-weight:400;font-size:11px">(${pnlR>=0?'+':''}${fmt(pnlR,2)}R)</span></span>` : ''}
               ${p.setup_grad ? `<span class="badge badge-blue">${p.setup_grad}</span>` : ''}
               ${p.theme      ? `<span class="badge badge-gray">${p.theme}</span>`      : ''}
@@ -1742,10 +1813,10 @@ function renderPositions() {
         </div>
 
         <div class="stopp-row">
-          ${pill(p.stopp_hard,     'Hard −1R',  'hard')}
-          ${pill(p.stopp_066r,     '−0.66R',    '')}
-          ${pill(p.stopp_033r,     '−0.33R',    '')}
-          ${pill(p.stopp_breakeven,'BE +0.25R', 'breakeven')}
+          ${pill(p.stopp_hard,     'Stopp −1R', 'hard')}
+          ${pill(p.stopp_066r,     '−0,66R',    '')}
+          ${pill(p.stopp_033r,     '−0,33R',    '')}
+          ${pill(p.stopp_breakeven,'BE +0,25%', 'breakeven')}
         </div>
 
         ${tv.length ? `<div class="text-muted mt-8">Teilverkäufe: ${tv.map(t=>`${t.shares}×${fmt(t.kurs)}€`).join(', ')}</div>` : ''}
@@ -1791,7 +1862,7 @@ function renderPositions() {
 
         <div class="position-actions">
           <button class="btn btn-ghost btn-sm btn-tv" data-id="${p.id}">Teilverkauf</button>
-          <button class="btn btn-danger btn-sm btn-close" data-id="${p.id}">Schließen</button>
+          <button class="btn btn-primary btn-sm btn-close" data-id="${p.id}">Schließen</button>
           <button class="btn btn-ghost btn-sm btn-del-pos" data-id="${p.id}" style="color:var(--red);margin-left:auto">✕ Löschen</button>
         </div>
       </div>`;
@@ -1808,7 +1879,7 @@ function renderPositions() {
       const newStopp = parseFloat((kurs * 0.9975).toFixed(4));
       const container = document.getElementById(`trailing-${id}`);
       container.innerHTML =
-        `<div class="trailing-opt" data-id="${id}" data-val="${newStopp}">Neuer Stopp (−0.25%): ${fmt(newStopp)} €</div>`;
+        `<div class="trailing-opt" data-id="${id}" data-val="${newStopp}">Neuer Stopp (−0,25%): ${fmt(newStopp)} €</div>`;
       container.querySelectorAll('.trailing-opt').forEach(opt => {
         opt.addEventListener('click', () => {
           const newVal = parseFloat(opt.dataset.val);
@@ -1844,15 +1915,26 @@ function renderPositions() {
   document.querySelectorAll('.btn-tv').forEach(btn => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.id;
+      const p0 = LS.get(KEY_POS).find(p => p.id === id);
+      if (!p0) return;
+      const bestand = p0.aktien || 0;
+      document.getElementById('tv-title').textContent = `Teilverkauf · ${p0.ticker} (${bestand} Stk.)`;
+      document.getElementById('tv-hint').textContent = `Bestand ${bestand} Stück`;
       document.getElementById('tv-datum').value = new Date().toISOString().split('T')[0];
       document.getElementById('tv-shares').value = '';
+      document.getElementById('tv-shares').max   = bestand;
       document.getElementById('tv-kurs').value   = '';
+      document.querySelectorAll('[data-tv-frac]').forEach(b => b.onclick = () => {
+        document.getElementById('tv-shares').value = Math.max(1, Math.round(bestand * +b.dataset.tvFrac));
+      });
       openModal('modal-teilverkauf');
+      setTimeout(() => document.getElementById('tv-shares').focus(), 60);
       document.getElementById('btn-tv-save').onclick = () => {
         const shares = parseInt(document.getElementById('tv-shares').value);
         const kurs   = parseFloat(document.getElementById('tv-kurs').value);
         const datum  = document.getElementById('tv-datum').value;
-        if (!shares || !kurs) return showToast('Shares und Kurs eingeben', 'error');
+        if (!shares || !kurs) return showToast('Stück und Kurs eingeben', 'error');
+        if (shares < 1 || shares > bestand) return showToast(`Höchstens ${bestand} Stück, sonst „Schließen“ verwenden`, 'error');
         const all = LS.get(KEY_POS);
         const idx = all.findIndex(p => p.id === id);
         if (idx < 0) return;
@@ -1871,10 +1953,33 @@ function renderPositions() {
   document.querySelectorAll('.btn-close').forEach(btn => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.id;
+      const p0 = LS.get(KEY_POS).find(p => p.id === id);
+      if (!p0) return;
+      document.getElementById('cp-title').textContent = `Position schließen · ${p0.ticker} (${p0.aktien} Stk.)`;
       document.getElementById('cp-datum').value    = new Date().toISOString().split('T')[0];
       document.getElementById('cp-kurs').value     = '';
+      document.getElementById('cp-grund').value    = 'Stopp';
       document.getElementById('cp-lernpunkt').value= '';
+      document.getElementById('cp-preview').innerHTML = '';
+      // Live-Vorschau: gleiche Rechnung wie beim Speichern unten
+      const vorschau = () => {
+        const k = parseFloat(document.getElementById('cp-kurs').value);
+        const el = document.getElementById('cp-preview');
+        if (!k) { el.innerHTML = ''; return; }
+        const rps = (p0.stopp_hard > 0 && p0.entry > p0.stopp_hard) ? p0.entry - p0.stopp_hard
+                  : p0.oneR > p0.entry ? p0.oneR - p0.entry : 0;
+        const abs = (k - p0.entry) * p0.aktien;
+        const r   = rps > 0 ? abs / (rps * p0.aktien) : null;
+        const ht  = tradingDaysBetween(p0.kaufdatum, document.getElementById('cp-datum').value);
+        const col = abs >= 0 ? 'var(--green)' : 'var(--red)';
+        el.innerHTML = `<span style="color:${col}">${abs >= 0 ? '+' : ''}${fmt(abs)} €`
+          + (r != null ? ` · ${r >= 0 ? '+' : ''}${fmt(r, 2)}R` : '') + `</span>`
+          + (ht != null ? ` <span style="color:var(--text-muted)">· ${ht} HT</span>` : '');
+      };
+      document.getElementById('cp-kurs').oninput  = vorschau;
+      document.getElementById('cp-datum').oninput = vorschau;
       openModal('modal-close-pos');
+      setTimeout(() => document.getElementById('cp-kurs').focus(), 60);
       document.getElementById('btn-cp-save').onclick = () => {
         const exitKurs  = parseFloat(document.getElementById('cp-kurs').value);
         const exitDatum = document.getElementById('cp-datum').value;
@@ -2044,8 +2149,8 @@ function initJournal() {
   document.getElementById('tab-journal').innerHTML = `
     <div class="section-header"><span class="section-title">Journal</span></div>
     <div class="sub-tab-nav">
-      <button class="sub-tab-btn active" data-sub="trades">Triggered Trades</button>
-      <button class="sub-tab-btn" data-sub="passes">Pass-Einträge</button>
+      <button class="sub-tab-btn active" data-sub="trades">Trades</button>
+      <button class="sub-tab-btn" data-sub="passes">Pässe</button>
     </div>
     <div id="journal-sub-trades"></div>
     <div id="journal-sub-passes" style="display:none"></div>`;
@@ -2065,6 +2170,10 @@ function initJournal() {
 }
 
 let journalSort = { key: 'exit_datum', type: 'date', dir: 'desc' };
+// Journal zeigt standardmaessig die ersten 30 Zeilen der aktuellen Sortierung (4.12.2026:
+// 88 Trades = 6.154 px Seite). Export und Neuberechnung betreffen weiterhin alle Trades.
+const JOURNAL_LIMIT = 30;
+let journalShowAll = false;
 
 function cmpTrades(a, b, key, type, dir) {
   const mul = dir === 'asc' ? 1 : -1;
@@ -2089,7 +2198,7 @@ function renderJournalTrades() {
 
   container.innerHTML = `
     <div class="section-header mb-12">
-      <span class="text-muted">${trades.length} Trades</span>
+      <span class="text-muted">${trades.length} Trades${trades.length > JOURNAL_LIMIT && !journalShowAll ? ` · angezeigt ${JOURNAL_LIMIT}` : ''}</span>
       <div style="display:flex;gap:8px">
         <button class="btn btn-ghost btn-sm" id="btn-recalc-pnl">P&L R neu berechnen</button>
         <button class="btn btn-ghost btn-sm" id="btn-export-trades">CSV Export</button>
@@ -2101,21 +2210,21 @@ function renderJournalTrades() {
           {k:'ticker',t:'str',label:'Ticker'},
           {k:'kaufdatum',t:'date',label:'Kauf'},
           {k:'exit_datum',t:'date',label:'Exit'},
-          {k:'haltedauer',t:'num',label:'Handelstage'},
+          {k:'haltedauer',t:'num',label:'Haltedauer'},
           {k:'entry',t:'num',label:'Entry'},
           {k:'exit_kurs',t:'num',label:'Exit-Kurs'},
-          {k:'aktien',t:'num',label:'Aktien'},
-          {k:'risk_eur',t:'num',label:'Risk'},
+          {k:'aktien',t:'num',label:'Stück'},
+          {k:'risk_eur',t:'num',label:'Risiko'},
           {k:'pnl_abs',t:'num',label:'P&L €'},
           {k:'pnl_r',t:'num',label:'P&L R'},
           {k:'exit_grund',t:'str',label:'Grund'},
-          {k:'setup_grad',t:'str',label:'Setup'},
+          {k:'setup_grad',t:'str',label:'Grad'},
           {k:null,label:'Lernpunkt'}
         ].map(c => c.k
           ? `<th class="sortable" data-key="${c.k}" data-type="${c.t}" style="cursor:pointer;user-select:none;white-space:nowrap">${c.label}${journalSort.key===c.k ? (journalSort.dir==='asc'?' ▲':' ▼') : '<span style="opacity:.25"> ⇅</span>'}</th>`
           : `<th>${c.label}</th>`).join('')}
         </tr></thead>
-        <tbody>${trades.map(t => `
+        <tbody>${(journalShowAll ? trades : trades.slice(0, JOURNAL_LIMIT)).map(t => `
           <tr>
             <td><strong class="text-mono">${t.ticker}</strong></td>
             <td>${fmtDate(t.kaufdatum)}</td>
@@ -2136,9 +2245,11 @@ function renderJournalTrades() {
           </tr>`).join('')}
         </tbody>
       </table>
-    </div>`;
+    </div>
+    ${trades.length > JOURNAL_LIMIT ? `<div style="text-align:center;margin-top:12px"><button class="btn btn-ghost btn-sm" id="btn-journal-all">${journalShowAll ? `Nur die ersten ${JOURNAL_LIMIT} zeigen` : `Alle ${trades.length} Trades anzeigen`}</button></div>` : ''}`;
 
   document.getElementById('btn-export-trades').addEventListener('click', () => exportCSV(trades, 'trades'));
+  document.getElementById('btn-journal-all')?.addEventListener('click', () => { journalShowAll = !journalShowAll; renderJournalTrades(); });
 
   container.querySelectorAll('th.sortable').forEach(th => {
     th.addEventListener('click', () => {
@@ -2183,7 +2294,7 @@ function renderJournalPasses() {
   const passes = LS.get(KEY_PASSES).sort((a,b) => new Date(b.datum||0) - new Date(a.datum||0));
   const container = document.getElementById('journal-sub-passes');
 
-  if (!passes.length) { container.innerHTML = `<div class="empty-state"><p>Noch keine Pass-Einträge</p></div>`; return; }
+  if (!passes.length) { container.innerHTML = `<div class="empty-state"><p>Noch keine Pässe</p></div>`; return; }
 
   container.innerHTML = `
     <div class="section-header mb-12">
@@ -2265,7 +2376,6 @@ function initStats() {
   document.getElementById('tab-stats').innerHTML = `
     <div class="section-header">
       <span class="section-title">Performance Stats</span>
-      <button class="btn btn-ghost btn-sm" id="btn-refresh-stats">Aktualisieren</button>
     </div>
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-label">Win Rate</div><div class="stat-value" id="kpi-wr">—</div></div>
@@ -2275,8 +2385,8 @@ function initStats() {
     </div>
     <div class="chart-card"><div class="card-title" style="margin-bottom:12px">Equity Curve (kumuliertes R)</div><canvas id="chart-equity"></canvas></div>
     <div class="grid-2">
-      <div class="card"><div class="card-title">Risk-Empfehlung (letzte 5)</div><div id="risk-rec"></div></div>
-      <div class="card"><div class="card-title">Setup-Analyse</div><div id="setup-analysis"></div></div>
+      <div class="card"><div class="card-title">Risiko-Empfehlung (letzte 5)</div><div id="risk-rec"></div></div>
+      <div class="card"><div class="card-title">Analyse nach Grad</div><div id="setup-analysis"></div></div>
     </div>
 
     <div class="chart-card"><div class="card-title" style="margin-bottom:4px">R-Verteilung &nbsp;·&nbsp; Form des Edges</div>
@@ -2294,7 +2404,6 @@ function initStats() {
     <div class="card journal-table-wrap mt-16"><div class="card-title">Monatsverlauf</div><div id="monthly-table"></div></div>
     <div class="card mt-16"><div class="card-title">Hyper-Active-Windows &nbsp;·&nbsp; ≥3 Entries in ≤3 Tagen</div><div id="hyper-windows"></div></div>`;
 
-  document.getElementById('btn-refresh-stats').addEventListener('click', renderStats);
   renderStats();
 }
 
@@ -2311,12 +2420,14 @@ function renderStats() {
   const holds  = trades.filter(t => t.haltedauer != null);
   const avgH   = holds.length ? Math.round(holds.reduce((s,t)=>s+t.haltedauer,0)/holds.length) : null;
 
+  // Win Rate neutral (4.12.2026): bei Momentum sind 30-45 % normal, Rot unter 50 % war ein
+  // falsches Signal. Bewertet wird ueber Ø R daneben.
   const kwEl = document.getElementById('kpi-wr');
-  kwEl.textContent = wr + '%';
-  kwEl.className = 'stat-value ' + (parseFloat(wr) >= 50 ? 'green' : 'red');
+  kwEl.textContent = fmt(wr, 1) + '%';
+  kwEl.className = 'stat-value';
 
   const rrEl = document.getElementById('kpi-rr');
-  rrEl.textContent = (parseFloat(avgRR)>=0?'+':'')+avgRR+'R';
+  rrEl.textContent = (parseFloat(avgRR)>=0?'+':'')+fmt(avgRR, 2)+'R';
   rrEl.className = 'stat-value ' + (parseFloat(avgRR) >= 0 ? 'green' : 'red');
 
   document.getElementById('kpi-hold').textContent = avgH != null ? avgH+' HT' : '—';
@@ -2344,10 +2455,10 @@ function renderStats() {
       backgroundColor: pos?'rgba(52,211,153,0.08)':'rgba(248,113,113,0.08)',
       borderWidth: 2, pointRadius: 3, fill: true, tension: 0.3 }] },
     options: { responsive: true, plugins: { legend: { display: false },
-        tooltip: { callbacks: { label: c => `${c.raw>=0?'+':''}${c.raw}R` } } },
+        tooltip: { callbacks: { label: c => `${c.raw>=0?'+':''}${fmt(c.raw,2)}R` } } },
       scales: {
         x: { ticks: { color:'#64748B', font:{family:'DM Mono',size:10} }, grid:{color:'#252A37'} },
-        y: { ticks: { color:'#64748B', font:{family:'DM Mono',size:10}, callback: v=>`${v>=0?'+':''}${v}R` }, grid:{color:'#252A37'} }
+        y: { ticks: { color:'#64748B', font:{family:'DM Mono',size:10}, callback: v=>`${v>=0?'+':''}${String(v).replace('.', ',')}R` }, grid:{color:'#252A37'} }
       } }
   });
 
@@ -2357,13 +2468,13 @@ function renderStats() {
   if (last5.length >= 3) {
     const a5 = last5.reduce((s,t)=>s+(t.pnl_r||0),0)/last5.length;
     const w5 = last5.filter(t=>(t.pnl_r||0)>0).length/last5.length;
-    const [rec,col,exp] = a5>=0.5&&w5>=0.6 ? ['0.75%','var(--green)','Starke Serie — erhöhte Stufe vertretbar']
-      : a5<-0.3||w5<0.35 ? ['0.25%','var(--red)','Schwache Serie — Risk reduzieren']
-      : ['0.50%','var(--amber)','Neutral — Standard beibehalten'];
+    const [rec,col,exp] = a5>=0.5&&w5>=0.6 ? ['0,75%','var(--green)','Starke Serie — erhöhte Stufe vertretbar']
+      : a5<-0.3||w5<0.35 ? ['0,25%','var(--red)','Schwache Serie — Risiko reduzieren']
+      : ['0,50%','var(--amber)','Neutral — Standard beibehalten'];
     rRec.innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
       <span style="font-family:'DM Mono',monospace;font-size:24px;color:${col}">${rec}</span>
       <span class="text-muted">${exp}</span></div>
-      <div class="text-muted">Letzte ${last5.length}: Ø${a5>=0?'+':''}${a5.toFixed(2)}R | ${(w5*100).toFixed(0)}% Win</div>`;
+      <div class="text-muted">Letzte ${last5.length}: Ø ${a5>=0?'+':''}${fmt(a5,2)}R · ${(w5*100).toFixed(0)}% Win</div>`;
   } else { rRec.innerHTML = '<p class="text-muted">Mind. 3 Trades nötig</p>'; }
 
   // Setup analysis
@@ -2380,7 +2491,7 @@ function renderStats() {
           <span class="text-muted">${rs.length} Trades · ${(wr*100).toFixed(0)}% Win</span>
         </div>
         <span style="font-family:'DM Mono',monospace;font-size:13px;color:${avg>=0?'var(--green)':'var(--red)'}">
-          ${avg>=0?'+':''}${avg.toFixed(2)}R</span>
+          ${avg>=0?'+':''}${fmt(avg,2)}R</span>
       </div>`;
     }).join('') || '<p class="text-muted">Noch keine Daten</p>';
 
@@ -2400,7 +2511,7 @@ function renderStats() {
       const a = avg(arr); if (a === null) return '';
       return `<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px">
         <span class="text-muted">${label} · ${arr.length}</span>
-        <span style="font-family:'DM Mono',monospace;color:${a>=0?'var(--green)':'var(--red)'}">${a>=0?'+':''}${a.toFixed(2)}R</span></div>`;
+        <span style="font-family:'DM Mono',monospace;color:${a>=0?'var(--green)':'var(--red)'}">${a>=0?'+':''}${fmt(a,2)}R</span></div>`;
     };
     cvd = `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px">
       <div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px">
@@ -2422,7 +2533,7 @@ function renderStats() {
       const m = a => a.length ? (a.reduce((s,t)=>s+(t.pnl_r||0),0)/a.length) : null;
       const aJa = m(ja), aNein = m(nein);
       const fmt = v => v === null ? '<span class="text-muted">—</span>'
-        : `<span style="font-family:'DM Mono',monospace;color:${v>=0?'var(--green)':'var(--red)'}">${v>=0?'+':''}${v.toFixed(2)}R</span>`;
+        : `<span style="font-family:'DM Mono',monospace;color:${v>=0?'var(--green)':'var(--red)'}">${v>=0?'+':''}${v.toFixed(2).replace('.', ',')}R</span>`;
       return `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:12px">
         <span class="text-muted" style="flex:1">${i+1}. ${name}</span>
         <span style="width:78px;text-align:right">${fmt(aJa)} <span class="text-muted">(${ja.length})</span></span>
