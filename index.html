@@ -155,14 +155,30 @@
     .stopp-pill.hard { background: var(--red-dim); border-color: var(--red); color: var(--red); }
     .stopp-pill:not(.current) { cursor: pointer; }
     .stopp-pill:not(.current):hover { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
-    .stopp-aktuell-row { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:12px; }
-    .stopp-aktuell-label { color: var(--text-muted); }
-    .stopp-aktuell-val { font-family:'DM Mono',monospace; color:var(--accent); font-weight:600; }
-    .trailing-section { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
     .trailing-result { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
     .trailing-opt { padding: 4px 10px; border-radius: 20px; font-family: 'DM Mono', monospace; font-size: 11px; background: var(--bg); border: 1px solid var(--border); color: var(--text-dim); cursor: pointer; transition: border-color .15s; }
     .trailing-opt:hover { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
-    .position-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .position-actions { display: flex; gap: 8px; margin-top: 14px; align-items: center; }
+    /* Positionskarte (4.12.2026) */
+    .stopp-pill { font-family: 'DM Mono', monospace; line-height: 1.4; }
+    button.stopp-pill { cursor: pointer; }
+    .position-ticker .badge { font-family: 'DM Sans', sans-serif; vertical-align: middle; margin-left: 4px; }
+    .pos-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+    .pos-pnl { text-align: right; font-family: 'DM Mono', monospace; white-space: nowrap; }
+    .pos-pnl-r { font-size: 20px; font-weight: 500; }
+    .pos-pnl-sub { font-size: 12px; }
+    .pos-kurs-row { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .pos-kurs-row .field { width: 170px; }
+    .pos-dist { font-family: 'DM Mono', monospace; font-size: 13px; padding-bottom: 8px; }
+    .pos-lbl { font-family: 'DM Sans', sans-serif; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; }
+    .pos-stopp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+    .pos-stopp .pos-lbl { margin-right: 2px; }
+    .pos-trail { display: inline-flex; gap: 6px; margin-left: auto; }
+    .pos-trail input { width: 150px; padding: 5px 8px; font-size: 12px; }
+    @media (max-width: 600px) {
+      .stopp-pill, .pos-trail .btn, .position-actions .btn { min-height: 38px; }
+      .pos-trail { margin-left: 0; width: 100%; } .pos-trail input { flex: 1; width: auto; }
+    }
 
     /* Sub tabs */
     .sub-tab-nav { display: flex; gap: 2px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
@@ -290,11 +306,6 @@
     /* Zahl und Einheit nicht umbrechen („162,66 €“) */
     td.mono { white-space: nowrap; }
     /* Kurs-Live-Anzeige */
-    .kurs-section { display:flex;align-items:center;gap:16px;padding:10px 0 2px;border-top:1px solid var(--border);margin-top:10px;flex-wrap:wrap; }
-    .kurs-pnl { display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start; }
-    .kurs-pnl-item { display:flex;flex-direction:column;gap:2px; }
-    .kurs-pnl-lbl { font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px; }
-    .kurs-pnl-val { font-family:'DM Mono',monospace;font-size:13px;font-weight:500; }
     /* Progress Bar */
     .pos-bar-outer { position:relative;height:6px;background:var(--border);border-radius:3px;margin:30px 0 44px;overflow:visible; }
     .pos-bar-fill { position:absolute;left:0;top:0;height:100%;border-radius:3px;transition:width .15s,background .15s; }
@@ -303,8 +314,6 @@
     @media (max-width: 540px) {
       .pmk-price { display:none !important; }
       .pos-bar-outer { margin:22px 0 32px; }
-      .kurs-section { flex-direction:column;align-items:flex-start;gap:10px; }
-      .kurs-pnl { gap:12px; }
     }
     /* Reiter Themes — Sub-Theme-Koerbe (Daten: themes/run.sh → Firestore users/{uid}/themes/latest) */
     .th-head { display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px; }
@@ -1934,87 +1943,71 @@ function renderPositions() {
     return;
   }
 
+  // 4.12.2026 (A1): eine Kursangabe statt zwei. Das Kursfeld treibt P&L (oben rechts),
+  // Abstand zum Stopp und den Balken und fuellt den Nachzieh-Wert vor; dieser bleibt
+  // editierbar (z. B. Tagestief statt aktueller Kurs). Der aktuelle Stopp ist die
+  // hervorgehobene Pille, eine eigene Zeile „Aktueller Stopp“ entfaellt.
+  const heute = new Date().toISOString().split('T')[0];
   list.innerHTML = positions.map(p => {
-    const isCurrent = v => Math.abs(v - p.stopp_aktuell) < 0.0001;
-    const pill = (v, label, cls) => (v != null && !isNaN(v)) ? `<div class="stopp-pill ${isCurrent(v) ? 'current' : cls}" data-id="${p.id}" data-stopp-val="${v}">${label}: ${fmt(v)} €</div>` : '';
+    const akt = p.stopp_aktuell || p.stopp_hard;
+    const isCurrent = v => Math.abs(v - akt) < 0.0001;
+    const pill = (v, label, cls) => (v != null && !isNaN(v)) ? `<button type="button" class="stopp-pill ${isCurrent(v) ? 'current' : cls}" data-id="${p.id}" data-stopp-val="${v}" ${isCurrent(v) ? 'title="aktueller Stopp"' : 'title="Als Stopp setzen"'}>${label} ${fmt(v)} €</button>` : '';
+    const stufen = [p.stopp_hard, p.stopp_066r, p.stopp_033r, p.stopp_breakeven].filter(v => v != null && !isNaN(v));
+    const eigen  = !stufen.some(isCurrent);   // nachgezogener Stopp, der auf keiner Stufe liegt
     const tv = (p.teilverkäufe || []);
-    const rps = (p.entry || 0) - (p.stopp_hard || 0);
-    const kAkt = p.kurs_aktuell || 0;
-    const pnlAbs = kAkt ? (kAkt - (p.entry || 0)) * (p.aktien || 0) : null;
-    const pnlPct = kAkt && p.entry ? (kAkt - p.entry) / p.entry * 100 : null;
-    const pnlR   = kAkt && rps > 0 ? (kAkt - (p.entry || 0)) / rps : null;
-    const pnlCol = pnlAbs !== null ? (pnlAbs >= 0 ? 'var(--green)' : 'var(--red)') : '';
+    const ht = tradingDaysBetween(p.kaufdatum, heute);
+    const themeKurz = (p.theme || '').split(/\s*[\/(]/)[0].trim();
     return `
       <div class="position-card">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div class="pos-head">
           <div>
-            <div class="position-ticker">${p.ticker}</div>
+            <div class="position-ticker">${p.ticker}
+              ${p.setup_grad ? `<span class="badge badge-gray">${p.setup_grad}</span>` : ''}
+              ${p.modus ? `<span class="badge badge-gray" title="Trail-Modus">Modus ${p.modus}</span>` : ''}
+              ${themeKurz ? `<span class="badge badge-gray" title="${(p.theme || '').replace(/"/g, '&quot;')}">${themeKurz}</span>` : ''}
+              ${p.fomo ? `<span class="badge badge-amber">FOMO</span>` : ''}</div>
             <div class="position-meta">
-              <span>Kauf: ${fmtDate(p.kaufdatum)}</span>
-              <span>Entry: ${fmt(p.entry)} €</span>
+              <span>Kauf ${fmtDate(p.kaufdatum)}${ht != null ? ` · ${ht} HT` : ''}</span>
+              <span>Entry ${fmt(p.entry)} €</span>
               <span>${p.aktien} Stück</span>
-              <span>Risiko: <span style="color:var(--amber)">${fmt(p.risk_eur)} €</span> <span style="color:var(--text-muted)">(${p.entry && p.stopp_hard ? fmt((p.entry-p.stopp_hard)/p.entry*100,2)+'%' : '—'})</span></span>
-              ${pnlAbs !== null ? `<span style="color:${pnlCol};font-weight:600">${pnlAbs>=0?'+':''}${fmt(pnlAbs)} € / ${pnlPct>=0?'+':''}${fmt(pnlPct,2)}% <span style="font-weight:400;font-size:11px">(${pnlR>=0?'+':''}${fmt(pnlR,2)}R)</span></span>` : ''}
-              ${p.setup_grad ? `<span class="badge badge-blue">${p.setup_grad}</span>` : ''}
-              ${p.theme      ? `<span class="badge badge-gray">${p.theme}</span>`      : ''}
-              ${p.fomo       ? `<span class="badge badge-amber">FOMO</span>`           : ''}
+              <span>Risiko ${fmt(p.risk_eur)} € (${p.entry && p.stopp_hard ? '−' + fmt((p.entry-p.stopp_hard)/p.entry*100,2)+'%' : '—'})</span>
+              <span>+1R bei ${fmt(p.oneR)} €</span>
             </div>
           </div>
-          <div class="text-mono" style="font-size:12px;color:var(--text-muted)">1R: ${fmt(p.oneR)} €</div>
+          <div class="pos-pnl" id="pos-pnl-${p.id}"></div>
         </div>
 
-        <div class="stopp-row">
-          ${pill(p.stopp_hard,     'Stopp −1R', 'hard')}
-          ${pill(p.stopp_066r,     '−0,66R',    '')}
-          ${pill(p.stopp_033r,     '−0,33R',    '')}
-          ${pill(p.stopp_breakeven,'BE +0,25%', 'breakeven')}
-        </div>
-
-        ${tv.length ? `<div class="text-muted mt-8">Teilverkäufe: ${tv.map(t=>`${t.shares}×${fmt(t.kurs)}€`).join(', ')}</div>` : ''}
-
-        <div class="stopp-aktuell-row">
-          <span class="stopp-aktuell-label">Aktueller Stopp:</span>
-          <span class="stopp-aktuell-val">${fmt(p.stopp_aktuell || p.stopp_hard)} €</span>
-        </div>
-
-        <div class="trailing-section">
-          <input type="number" class="trailing-input" placeholder="Aktueller Kurs..." step="0.01" style="width:180px" data-id="${p.id}">
-          <button class="btn btn-ghost btn-sm btn-calc-trailing" data-id="${p.id}">Nachziehen</button>
-        </div>
-        <div class="trailing-result" id="trailing-${p.id}"></div>
-
-        <div class="kurs-section">
-          <div class="field" style="min-width:155px;max-width:175px">
-            <label>Aktueller Kurs (€)</label>
-            <input type="number" class="kurs-aktuell" data-id="${p.id}" step="0.01" placeholder="${fmt(p.entry)}" value="${p.kurs_aktuell || ''}">
+        <div class="pos-kurs-row">
+          <div class="field">
+            <label for="kurs-${p.id}">Aktueller Kurs (€)</label>
+            <input type="number" id="kurs-${p.id}" class="kurs-aktuell" data-id="${p.id}" step="0.01" placeholder="${fmt(p.entry)}" value="${p.kurs_aktuell || ''}">
           </div>
-          <div class="kurs-pnl" id="kurs-pnl-${p.id}" style="display:none">
-            <div class="kurs-pnl-item">
-              <span class="kurs-pnl-lbl">Unreal. P&amp;L (abs)</span>
-              <span class="kurs-pnl-val" id="kpnl-abs-${p.id}">—</span>
-            </div>
-            <div class="kurs-pnl-item">
-              <span class="kurs-pnl-lbl">Unreal. P&amp;L (%)</span>
-              <span class="kurs-pnl-val" id="kpnl-pct-${p.id}">—</span>
-            </div>
-            <div class="kurs-pnl-item">
-              <span class="kurs-pnl-lbl">P&amp;L (R)</span>
-              <span class="kurs-pnl-val" id="kpnl-r-${p.id}">—</span>
-            </div>
-            <div class="kurs-pnl-item">
-              <span class="kurs-pnl-lbl">Abstand Stopp</span>
-              <span class="kurs-pnl-val" id="kpnl-dist-${p.id}">—</span>
-            </div>
-          </div>
+          <div class="pos-dist" id="kpnl-dist-${p.id}"></div>
         </div>
         <div id="pos-bar-wrap-${p.id}" style="display:none">
           <div class="pos-bar-outer" id="pos-bar-inner-${p.id}"></div>
         </div>
 
+        <div class="pos-stopp">
+          <span class="pos-lbl">Stopp</span>
+          ${pill(p.stopp_hard,     '−1R',    'hard')}
+          ${pill(p.stopp_066r,     '−0,66R', '')}
+          ${pill(p.stopp_033r,     '−0,33R', '')}
+          ${pill(p.stopp_breakeven,'BE',     'breakeven')}
+          ${eigen ? `<span class="stopp-pill current" title="nachgezogener Stopp">nachgezogen ${fmt(akt)} €</span>` : ''}
+          <span class="pos-trail">
+            <input type="number" class="trailing-input" data-id="${p.id}" step="0.01" placeholder="Nachziehen unter …" title="Stopp = dieser Wert −0,25 %. Wird mit dem aktuellen Kurs vorbelegt, z. B. auf das Tagestief ändern.">
+            <button class="btn btn-ghost btn-sm btn-calc-trailing" data-id="${p.id}">Vorschlag</button>
+          </span>
+        </div>
+        <div class="trailing-result" id="trailing-${p.id}"></div>
+
+        ${tv.length ? `<div class="text-muted mt-8">Teilverkäufe: ${tv.map(t=>`${t.shares} × ${fmt(t.kurs)} € (${fmtDate(t.datum)})`).join(' · ')}</div>` : ''}
+
         <div class="position-actions">
           <button class="btn btn-ghost btn-sm btn-tv" data-id="${p.id}">Teilverkauf</button>
           <button class="btn btn-primary btn-sm btn-close" data-id="${p.id}">Schließen</button>
-          <button class="btn btn-ghost btn-sm btn-del-pos" data-id="${p.id}" style="color:var(--red);margin-left:auto">✕ Löschen</button>
+          <button class="link-btn btn-del-pos" data-id="${p.id}" style="color:var(--red);margin-left:auto">Löschen</button>
         </div>
       </div>`;
   }).join('');
@@ -2029,8 +2022,10 @@ function renderPositions() {
       const rps = (pos?.entry || 0) - (pos?.stopp_hard || 0);
       const newStopp = parseFloat((kurs * 0.9975).toFixed(4));
       const container = document.getElementById(`trailing-${id}`);
-      container.innerHTML =
-        `<div class="trailing-opt" data-id="${id}" data-val="${newStopp}">Neuer Stopp (−0,25%): ${fmt(newStopp)} €</div>`;
+      const altStopp = pos ? (pos.stopp_aktuell || pos.stopp_hard) : 0;
+      container.innerHTML = newStopp <= altStopp
+        ? `<span class="text-muted">${fmt(newStopp)} € läge nicht über dem aktuellen Stopp ${fmt(altStopp)} €.</span>`
+        : `<button type="button" class="trailing-opt" data-id="${id}" data-val="${newStopp}">Stopp auf ${fmt(newStopp)} € setzen (−0,25%)</button>`;
       container.querySelectorAll('.trailing-opt').forEach(opt => {
         opt.addEventListener('click', () => {
           const newVal = parseFloat(opt.dataset.val);
@@ -2184,17 +2179,22 @@ function renderPositions() {
   document.querySelectorAll('.kurs-aktuell').forEach(input => {
     const id = input.dataset.id;
 
-    // Live-Anzeige bei Eingabe
+    // Live-Anzeige bei Eingabe; der Kurs belegt das Nachzieh-Feld vor
+    const trail = document.querySelector(`.trailing-input[data-id="${id}"]`);
     input.addEventListener('input', () => {
       const kurs = parseFloat(input.value);
       const pos = LS.get(KEY_POS).find(p => p.id === id);
+      if (trail && (!trail.dataset.edited)) trail.value = input.value;
       if (!pos || !kurs) {
-        document.getElementById(`kurs-pnl-${id}`).style.display = 'none';
+        document.getElementById(`pos-pnl-${id}`).innerHTML = '';
+        document.getElementById(`kpnl-dist-${id}`).innerHTML = '';
         document.getElementById(`pos-bar-wrap-${id}`).style.display = 'none';
         return;
       }
       updateKursDisplay(pos, kurs);
     });
+    trail?.addEventListener('input', () => { trail.dataset.edited = trail.value ? '1' : ''; });
+    if (trail && input.value) trail.value = input.value;
 
     // Kurs bei Fokusverlust speichern
     input.addEventListener('blur', () => {
@@ -2223,26 +2223,20 @@ function updateKursDisplay(pos, kurs) {
   const aktien = pos.aktien || 0;
   const pnlAbs = (kurs - pos.entry) * aktien;
   const pnlR = rps > 0 ? (kurs - pos.entry) / rps : 0;
-  const stoppDist = kurs - (pos.stopp_hard || 0);
-  const stoppDistPct = pos.stopp_hard > 0 ? (kurs - pos.stopp_hard) / kurs * 100 : 0;
 
-  document.getElementById(`kurs-pnl-${pos.id}`).style.display = 'flex';
-
+  // P&L einmal, oben rechts in der Karte (4.12.2026)
   const pnlPct = pos.entry > 0 ? (kurs - pos.entry) / pos.entry * 100 : 0;
-  const absEl = document.getElementById(`kpnl-abs-${pos.id}`);
-  absEl.textContent = `${pnlAbs >= 0 ? '+' : ''}${fmt(pnlAbs)} €`;
-  absEl.style.color = pnlAbs >= 0 ? 'var(--green)' : 'var(--red)';
-  const pctEl = document.getElementById(`kpnl-pct-${pos.id}`);
-  pctEl.textContent = `${pnlPct >= 0 ? '+' : ''}${fmt(pnlPct, 2)}%`;
-  pctEl.style.color = pnlPct >= 0 ? 'var(--green)' : 'var(--red)';
+  const col = pnlAbs >= 0 ? 'var(--green)' : 'var(--red)';
+  const sg = v => v >= 0 ? '+' : '';
+  document.getElementById(`pos-pnl-${pos.id}`).innerHTML =
+    `<div style="color:${col}" class="pos-pnl-r">${sg(pnlR)}${fmt(pnlR, 2)}R</div>`
+    + `<div style="color:${col}" class="pos-pnl-sub">${sg(pnlAbs)}${fmt(pnlAbs)} € · ${sg(pnlPct)}${fmt(pnlPct, 2)}%</div>`;
 
-  const rEl = document.getElementById(`kpnl-r-${pos.id}`);
-  rEl.textContent = `${pnlR >= 0 ? '+' : ''}${fmt(pnlR, 2)}R`;
-  rEl.style.color = pnlR >= 0 ? 'var(--green)' : 'var(--red)';
-
+  // Abstand zum AKTUELLEN Stopp (vorher zum harten Stopp, obwohl „Abstand Stopp“ dastand)
+  const sAkt = pos.stopp_aktuell || pos.stopp_hard || 0;
+  const dAkt = kurs - sAkt, dAktPct = kurs > 0 ? dAkt / kurs * 100 : 0;
   const distEl = document.getElementById(`kpnl-dist-${pos.id}`);
-  distEl.textContent = `${fmt(stoppDist)} € (${fmt(Math.abs(stoppDistPct), 1)}%)`;
-  distEl.style.color = stoppDist > 0 ? 'var(--text)' : 'var(--red)';
+  distEl.innerHTML = `<span class="pos-lbl">Abstand zum Stopp</span> <span style="color:${dAkt > 0 ? 'var(--text)' : 'var(--red)'}">${fmt(dAkt)} € (${fmt(Math.abs(dAktPct), 1)}%)</span>`;
 
   const barWrap = document.getElementById(`pos-bar-wrap-${pos.id}`);
   if (rps <= 0) { barWrap.style.display = 'none'; return; }
