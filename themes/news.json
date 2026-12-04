@@ -1,0 +1,10 @@
+{
+  "_meta": "Datierte Katalysatoren je Sub-Theme. 'd' = erster Tag, an dem die Nachricht oeffentlich war (US-Datum). basket_calc.py misst daran den VORLAUF: Korb-Median 1W rel. QQQ am letzten Bar VOR 'd' und die Bewegung bis heute. Lief der Preis vor der Nachricht, war das Sub-Theme ein Fruehsignal; lief er erst danach, ist es nur eine Reaktion. Nur Nachrichten mit Quelle eintragen.",
+  "Post-Quantum Cryptography": [
+    {"d": "2026-12-01", "t": "NSA-Advisory: Betreiber von National Security Systems sollen die Migration auf Post-Quanten-Kryptografie beschleunigen", "src": "https://www.nsa.gov/Press-Room/Press-Releases-Statements/post-quantum-cryptography-2026/"},
+    {"d": "2026-12-02", "t": "Gemeinsame Erklaerung ONCD/NSA/CISA (Frontier-KI loeste offene Mathematik-Probleme mit Bezug zu heutiger Kryptografie) + Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI, Oracle fuer schnellere PQC-Migration", "src": "https://thehackernews.com/2026/12/nsa-urges-immediate-post-quantum.html"}
+  ],
+  "Security-Plattformen": [
+    {"d": "2026-12-02", "t": "Dieselbe PQC-Erklaerung; Cloudflare zieht das Post-Quanten-Ziel auf 2027 vor", "src": "https://cryptobriefing.com/cloudflare-post-quantum-deadline-2027-stock/"}
+  ]
+}

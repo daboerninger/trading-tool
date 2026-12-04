@@ -1,0 +1,390 @@
+{
+  "_meta": {
+    "zweck": "Sub-Theme-Koerbe fuer den Reiter Themes im Trading Tool — Messobjekte, KEINE Kandidaten. Welche Aktien analysiert werden, entscheidet Daniel.",
+    "quelle": "Kuratiert 04.12.2026 (Claude, Wissensstand ~Mitte 2026), unabhaengig von Daniels Research-Peer-Gruppen (Entscheid 14.11.: kein Peer-Median aus eigener Auswahl).",
+    "rueckschau": "Jeder Korb traegt 'seit'. Werte VOR diesem Datum sind rueckschauverzerrt (Mitglieder mit heutigem Wissen gewaehlt) und werden im Output so markiert.",
+    "ausgeschlossen": "GSAT (Amazon-Deal), IRDM (Rocket-Lab-Deal), SATS (SpaceX-Proxy), CYBR (PANW-Uebernahme), MTSR (Pfizer) — Deal-Kurse sehen wie perfekte Struktur aus. · VRNS (Proofpoint 49,75 $, Abschluss H1 2027) · TERN (Merck, abgeschlossen 5/2026)",
+    "pflege": "Korb aendern = neues 'seit' setzen. Ticker in Yahoo-Schreibweise.",
+    "umbenannt": "04.12.2026: LC→HAPN (Happen, seit 22.6.2026), PSTG→P (Everpure, seit 17.4.2026), WKEY→WQEY (WISeQey, 0,5 Aktie je ADS, seit 5.10.2026)"
+  },
+  "themes": {
+    "Quantum": {
+      "Quantum Computing": {
+        "seit": "2026-12-04",
+        "t": [
+          "IONQ",
+          "RGTI",
+          "QBTS",
+          "QUBT"
+        ]
+      },
+      "Post-Quantum Cryptography": {
+        "seit": "2026-12-04",
+        "t": [
+          "LAES",
+          "ARQQ",
+          "BTQ",
+          "WQEY"
+        ]
+      }
+    },
+    "Cybersecurity": {
+      "Security-Plattformen": {
+        "seit": "2026-12-04",
+        "t": [
+          "CRWD",
+          "PANW",
+          "FTNT",
+          "ZS",
+          "NET",
+          "CHKP"
+        ]
+      },
+      "Mid-Cap Security & Identity": {
+        "seit": "2026-12-04",
+        "t": [
+          "S",
+          "TENB",
+          "QLYS",
+          "RPD",
+          "OKTA",
+          "SAIL",
+          "RBRK"
+        ]
+      }
+    },
+    "Semiconductors": {
+      "AI-Beschleuniger & Custom Silicon": {
+        "seit": "2026-12-04",
+        "t": [
+          "NVDA",
+          "AMD",
+          "AVGO",
+          "MRVL",
+          "ALAB",
+          "ARM"
+        ]
+      },
+      "Semi Equipment": {
+        "seit": "2026-12-04",
+        "t": [
+          "AMAT",
+          "LRCX",
+          "KLAC",
+          "ASML",
+          "TER",
+          "ONTO",
+          "CAMT",
+          "NVMI",
+          "FORM",
+          "ACMR",
+          "AEHR"
+        ]
+      },
+      "Speicher & Storage": {
+        "seit": "2026-12-04",
+        "t": [
+          "MU",
+          "WDC",
+          "STX",
+          "SNDK",
+          "NTAP",
+          "P"
+        ]
+      },
+      "Optik & Photonik": {
+        "seit": "2026-12-04",
+        "t": [
+          "COHR",
+          "LITE",
+          "AAOI",
+          "FN",
+          "AXTI",
+          "POET",
+          "CRDO"
+        ]
+      },
+      "Analog & Power-Halbleiter": {
+        "seit": "2026-12-04",
+        "t": [
+          "TXN",
+          "ADI",
+          "ON",
+          "MCHP",
+          "NXPI",
+          "MPWR",
+          "NVTS"
+        ]
+      }
+    },
+    "AI-Infrastruktur": {
+      "Rechenzentrum: Strom & Kuehlung": {
+        "seit": "2026-12-04",
+        "t": [
+          "VRT",
+          "ETN",
+          "NVT",
+          "POWL",
+          "MOD",
+          "GEV"
+        ]
+      },
+      "Netzwerk-Hardware": {
+        "seit": "2026-12-04",
+        "t": [
+          "ANET",
+          "CSCO",
+          "CIEN",
+          "CLS"
+        ]
+      },
+      "Neoclouds & AI-Hosting": {
+        "seit": "2026-12-04",
+        "t": [
+          "CRWV",
+          "NBIS",
+          "APLD",
+          "IREN",
+          "CIFR",
+          "WULF",
+          "CORZ"
+        ]
+      }
+    },
+    "Energie & Strom": {
+      "Kernkraft & SMR": {
+        "seit": "2026-12-04",
+        "t": [
+          "OKLO",
+          "SMR",
+          "NNE",
+          "CEG",
+          "VST",
+          "BWXT",
+          "LEU"
+        ]
+      },
+      "Uran": {
+        "seit": "2026-12-04",
+        "t": [
+          "CCJ",
+          "UEC",
+          "UUUU",
+          "NXE",
+          "DNN"
+        ]
+      },
+      "Brennstoffzellen & Wasserstoff": {
+        "seit": "2026-12-04",
+        "t": [
+          "BE",
+          "PLUG",
+          "FCEL",
+          "BLDP"
+        ]
+      },
+      "Netzausbau & Elektrifizierung": {
+        "seit": "2026-12-04",
+        "t": [
+          "PWR",
+          "MYRG",
+          "PRIM",
+          "HUBB",
+          "MTZ",
+          "STRL"
+        ]
+      },
+      "Solar": {
+        "seit": "2026-12-04",
+        "t": [
+          "FSLR",
+          "ENPH",
+          "RUN",
+          "NXT",
+          "ARRY",
+          "SEDG"
+        ]
+      }
+    },
+    "Software": {
+      "Daten & AI-Software": {
+        "seit": "2026-12-04",
+        "t": [
+          "PLTR",
+          "SNOW",
+          "DDOG",
+          "MDB",
+          "AI",
+          "PATH",
+          "APP"
+        ]
+      },
+      "Vertical & Workflow SaaS": {
+        "seit": "2026-12-04",
+        "t": [
+          "NOW",
+          "TEAM",
+          "HUBS",
+          "MNDY",
+          "APPN",
+          "TOST",
+          "VEEV"
+        ]
+      }
+    },
+    "Space & Defense": {
+      "Space": {
+        "seit": "2026-12-04",
+        "t": [
+          "RKLB",
+          "ASTS",
+          "PL",
+          "LUNR",
+          "RDW",
+          "BKSY",
+          "FLY"
+        ]
+      },
+      "Drohnen & Defense-Tech": {
+        "seit": "2026-12-04",
+        "t": [
+          "KTOS",
+          "AVAV",
+          "ONDS",
+          "RCAT",
+          "UMAC",
+          "DPRO",
+          "AIRO"
+        ]
+      },
+      "Defense Primes": {
+        "seit": "2026-12-04",
+        "t": [
+          "LMT",
+          "NOC",
+          "GD",
+          "RTX",
+          "LHX",
+          "HII"
+        ]
+      },
+      "eVTOL": {
+        "seit": "2026-12-04",
+        "t": [
+          "JOBY",
+          "ACHR",
+          "EH"
+        ]
+      }
+    },
+    "Fintech & Krypto": {
+      "Fintech & Lending": {
+        "seit": "2026-12-04",
+        "t": [
+          "SOFI",
+          "AFRM",
+          "UPST",
+          "HAPN",
+          "NU",
+          "HOOD"
+        ]
+      },
+      "Krypto-Aktien": {
+        "seit": "2026-12-04",
+        "t": [
+          "COIN",
+          "MSTR",
+          "CRCL",
+          "GLXY",
+          "BLSH"
+        ]
+      },
+      "Bitcoin Miner": {
+        "seit": "2026-12-04",
+        "t": [
+          "MARA",
+          "RIOT",
+          "CLSK",
+          "HUT",
+          "BTDR"
+        ]
+      }
+    },
+    "Healthcare": {
+      "Adipositas / GLP-1": {
+        "seit": "2026-12-04",
+        "t": [
+          "LLY",
+          "NVO",
+          "VKTX",
+          "ALT",
+          "GPCR"
+        ]
+      },
+      "Gen-Editierung": {
+        "seit": "2026-12-04",
+        "t": [
+          "CRSP",
+          "NTLA",
+          "BEAM",
+          "EDIT",
+          "PRME"
+        ]
+      },
+      "Healthcare-Tech": {
+        "seit": "2026-12-04",
+        "t": [
+          "HIMS",
+          "TDOC",
+          "DOCS",
+          "OSCR",
+          "TEM"
+        ]
+      }
+    },
+    "Rohstoffe": {
+      "Seltene Erden & kritische Minerale": {
+        "seit": "2026-12-04",
+        "t": [
+          "MP",
+          "USAR",
+          "UAMY",
+          "TMC",
+          "NB",
+          "CRML"
+        ]
+      },
+      "Kupfer": {
+        "seit": "2026-12-04",
+        "t": [
+          "FCX",
+          "SCCO",
+          "TECK",
+          "HBM",
+          "ERO"
+        ]
+      }
+    },
+    "Robotik & Autonomie": {
+      "Robotik & Humanoide": {
+        "seit": "2026-12-04",
+        "t": [
+          "SYM",
+          "SERV",
+          "RR",
+          "TSLA",
+          "ISRG"
+        ]
+      },
+      "Lidar & autonomes Fahren": {
+        "seit": "2026-12-04",
+        "t": [
+          "OUST",
+          "AEVA",
+          "INVZ",
+          "MBLY"
+        ]
+      }
+    }
+  }
+}

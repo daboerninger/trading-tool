@@ -12,7 +12,8 @@
       "trading_tool_v1.html",
       "*.csv",
       "*.json",
-      "ibkr_bridge/**"
+      "ibkr_bridge/**",
+      "themes/**"
     ],
     "headers": [
       {

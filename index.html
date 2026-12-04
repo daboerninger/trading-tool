@@ -225,6 +225,43 @@
     @media (max-width: 600px) {
       .motto-mobile { display: block; text-align: center; font-size: 11px; color: var(--text-muted); font-style: italic; padding: 6px 12px; background: var(--card); border-bottom: 1px solid var(--border); }
     }
+    /* Reiter Themes — Sub-Theme-Koerbe (Daten: themes/run.sh → Firestore users/{uid}/themes/latest) */
+    .th-head { display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px; }
+    .th-title { font-size:22px;font-weight:600;line-height:1.2;max-width:60ch; }
+    .th-sub { color:var(--text-muted);font-size:13px;margin-top:4px; }
+    .th-kpis { display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px; }
+    .th-kpi b { display:block;font-family:'DM Mono',monospace;font-size:20px;font-weight:500;white-space:nowrap; }
+    .th-kpi span { color:var(--text-muted);font-size:12px; }
+    .th-grid { display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px; }
+    .th-ctl { display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px; }
+    .th-ctl select { width:auto; }
+    .th-seg { display:inline-flex;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden; }
+    .th-seg button { background:none;border:0;color:var(--text-muted);font:inherit;font-size:12px;padding:7px 12px;cursor:pointer; }
+    .th-seg button.on { background:var(--accent-dim);color:var(--accent); }
+    .th-fig { position:relative;height:min(58vh,500px);min-height:320px; }
+    .th-fig svg { position:absolute;inset:0;width:100%;height:100%; }
+    .th-fig text { font:12px 'DM Sans',sans-serif;fill:var(--text);paint-order:stroke;stroke:var(--card);stroke-width:4px; }
+    .th-fig text.ax { fill:var(--text-muted); }
+    .th-time { display:flex;gap:12px;align-items:center;margin-top:8px;font-size:12px;color:var(--text-muted); }
+    .th-time input { flex:1;accent-color:var(--accent); }
+    .th-time output { font-family:'DM Mono',monospace;color:var(--text);white-space:nowrap; }
+    .th-warn { font-size:12px;color:var(--amber);min-height:1.4em;margin-top:6px; }
+    .th-list { max-height:min(62vh,560px);overflow:auto; }
+    .th-tbl { width:100%;border-collapse:collapse;font-size:12px; }
+    .th-tbl th { color:var(--text-muted);font-weight:500;text-align:right;padding:6px;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;background:var(--card); }
+    .th-tbl td { padding:7px 6px;border-bottom:1px solid var(--border);text-align:right;font-family:'DM Mono',monospace;white-space:nowrap; }
+    .th-tbl th:first-child,.th-tbl td:first-child { text-align:left;font-family:'DM Sans',sans-serif;white-space:normal; }
+    .th-tbl tbody tr { cursor:pointer; }
+    .th-tbl tbody tr:hover { background:var(--card2); }
+    .th-tbl tr.sel td { background:var(--accent-dim); }
+    .th-tbl .muted,.th-small { color:var(--text-muted);font-size:11px;display:block; }
+    .th-pos { color:var(--green); } .th-neg { color:var(--red); }
+    .th-det { display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:16px; }
+    .th-news { border-left:3px solid var(--amber);padding:6px 0 6px 12px;margin:10px 0;font-size:13px; }
+    .th-news a { color:var(--accent); }
+    .th-note { color:var(--text-muted);font-size:12px;margin-top:12px;line-height:1.5; }
+    @media (max-width: 900px) { .th-grid,.th-det { grid-template-columns:1fr; } .th-list { max-height:none; } }
+    @media (prefers-reduced-motion: no-preference) { .th-fig circle { transition:cx .35s,cy .35s; } }
   </style>
 </head>
 <body>
@@ -262,6 +299,7 @@
     <button class="tab-btn" data-tab="kandidaten">Kandidaten</button>
     <button class="tab-btn" data-tab="journal">Journal</button>
     <button class="tab-btn" data-tab="stats">Stats</button>
+    <button class="tab-btn" data-tab="themes">Themes</button>
   </nav>
 
   <main class="main-content">
@@ -270,6 +308,7 @@
     <div id="tab-positions"   class="tab-panel active"></div>
     <div id="tab-journal"   class="tab-panel"></div>
     <div id="tab-stats"     class="tab-panel"></div>
+    <div id="tab-themes"    class="tab-panel"></div>
   </main>
 </div>
 
@@ -583,6 +622,7 @@ function activateTab(tabId) {
       case 'positions':   initPositions(); break;
       case 'journal':   initJournal(); break;
       case 'stats':     initStats(); break;
+      case 'themes':    initThemes(); break;
     }
   }
 }
@@ -2677,6 +2717,169 @@ function renderHyperWindows(trades) {
     });
   });
 }
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TAB — THEMES (Sub-Theme-Koerbe; Daten: themes/run.sh → users/{uid}/themes/latest)
+// Messobjekte, keine Kandidaten. Rechnung siehe themes/basket_calc.py.
+// ═══════════════════════════════════════════════════════════════════════════════
+const TH = { P: null, lv: 'sub', x: 'q', y: 'm', t: 0, sel: null };
+const thEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const thFmt = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',');
+const thD = d => { const [y, m, t] = String(d).split('-'); return `${+t}.${+m}.${y}`; };
+const thCls = v => v == null ? '' : v > 0 ? 'th-pos' : 'th-neg';
+const TH_AX = { w: '1W rel. QQQ', m: '1M rel. QQQ', q: '3M rel. QQQ' };
+
+async function initThemes() {
+  const el = document.getElementById('tab-themes');
+  el.innerHTML = '<div class="empty-state">Lade Themes…</div>';
+  try { const r = JSON.parse(localStorage.getItem('tt_themes_view') || '{}'); Object.assign(TH, { lv: r.lv || TH.lv, x: r.x || TH.x, y: r.y || TH.y }); } catch (e) {}
+  try {
+    const snap = await getDoc(doc(db, 'users', auth.currentUser.uid, 'themes', 'latest'));
+    if (!snap.exists()) { el.innerHTML = '<div class="empty-state">Noch keine Daten. Im Terminal <code>Trading_Tool/themes/run.sh</code> ausführen.</div>'; return; }
+    renderThemesPayload(snap.data());
+  } catch (e) {
+    console.warn('Themes laden fehlgeschlagen:', e.message);
+    el.innerHTML = `<div class="empty-state">Themes konnten nicht geladen werden (${thEsc(e.message)}).</div>`;
+  }
+}
+
+function renderThemesPayload(P) {
+  TH.P = P; TH.t = P.dates.length - 1; TH.sel = null;
+  const G = P.groups.filter(g => !g.zuwenig);
+  const subs = G.filter(g => g.sub), ths = G.filter(g => !g.sub);
+  const bs = [...subs].sort((a, b) => b.now.m - a.now.m)[0];
+  const bt = [...ths].sort((a, b) => (b.weeks - a.weeks) || (b.now.m - a.now.m))[0];
+  const nPos = subs.filter(g => g.now.m > 0).length;
+  const ageDays = Math.round((Date.now() - new Date(P.stand + 'T21:00:00Z')) / 864e5);
+  document.getElementById('tab-themes').innerHTML = `
+    <div class="th-head"><div>
+      <div class="th-title">${thEsc(bt.theme)} führt seit ${bt.weeks} von 4 Wochen, ${thEsc(bs.sub)} ist das stärkste Sub-Theme</div>
+      <div class="th-sub">Eigene Körbe unterhalb der Theme-ETFs · Median der Mitglieder relativ zum QQQ · Messobjekte, keine Kandidaten</div>
+    </div><span class="badge ${ageDays > 4 ? 'badge-amber' : 'badge-gray'}">Stand Close ${thD(P.stand)}${ageDays > 4 ? ' · veraltet, run.sh' : ''}</span></div>
+    <div class="th-kpis">
+      <div class="card th-kpi"><b class="${thCls(bt.now.m)}">${thFmt(bt.now.m)} pp</b><span>${thEsc(bt.theme)} · 1M rel. QQQ</span></div>
+      <div class="card th-kpi"><b class="${thCls(bs.now.m)}">${thFmt(bs.now.m)} pp</b><span>${thEsc(bs.sub)} · 1M</span></div>
+      <div class="card th-kpi"><b>${nPos} / ${subs.length}</b><span>Sub-Themes mit 1M &gt; QQQ</span></div>
+      <div class="card th-kpi"><b>${P.n_tickers}</b><span>Titel im Messbestand</span></div>
+    </div>
+    <div class="th-grid">
+      <div class="card">
+        <div class="th-ctl">
+          <span class="th-seg"><button data-lv="sub">Sub-Themes</button><button data-lv="theme">Themes</button></span>
+          <label class="th-small" style="display:flex;gap:6px;align-items:center">x <select id="th-ax">${Object.entries(TH_AX).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <label class="th-small" style="display:flex;gap:6px;align-items:center">y <select id="th-ay">${Object.entries(TH_AX).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+        </div>
+        <div class="th-fig"><svg id="th-sc" role="img" aria-label="Streudiagramm der Körbe"></svg></div>
+        <div class="th-time"><label for="th-tm">Woche</label><input id="th-tm" type="range" min="0" max="${P.dates.length - 1}" step="1" value="${TH.t}"><output id="th-tmo"></output></div>
+        <div class="th-warn" id="th-warn"></div>
+      </div>
+      <div class="card"><div class="card-title" id="th-lt">Rangliste</div>
+        <div class="th-list"><table class="th-tbl"><thead><tr><th>Korb</th><th>1W</th><th>1M</th><th>3M</th><th>Wo.</th><th>&gt;50</th></tr></thead><tbody id="th-rk"></tbody></table></div>
+      </div>
+    </div>
+    <div class="th-det"><div class="card" id="th-dm"></div><div class="card" id="th-dn"></div></div>
+    <div class="th-note" id="th-foot"></div>`;
+
+  const ex = Object.entries(P.excluded || {}).map(([k, v]) => `${k} (${v})`).join(' · ');
+  document.getElementById('th-foot').textContent = `Quelle: Yahoo-Tagesbars, selbst gerechnet. 1W/1M/3M = 5/21/63 Handelstage. Wochen = Median-1W > QQQ in 4 nicht überlappenden Wochen. Punktgröße = Titelzahl, Deckkraft = Anteil über 50 SMA. Ausgeschlossen: ${ex || 'keine'}. Nicht geladen: ${(P.errors || []).length ? P.errors.map(e => e.split(':')[0]).join(', ') : 'keine'}. Gerechnet ${P.erzeugt}.`;
+  const save = () => { try { localStorage.setItem('tt_themes_view', JSON.stringify({ lv: TH.lv, x: TH.x, y: TH.y })); } catch (e) {} };
+  const ax = document.getElementById('th-ax'), ay = document.getElementById('th-ay');
+  ax.value = TH.x; ay.value = TH.y;
+  ax.onchange = () => { TH.x = ax.value; save(); thRender(); };
+  ay.onchange = () => { TH.y = ay.value; save(); thRender(); };
+  document.querySelectorAll('.th-seg button').forEach(b => b.onclick = () => { TH.lv = b.dataset.lv; TH.sel = null; save(); thRender(); });
+  document.getElementById('th-tm').oninput = e => { TH.t = +e.target.value; thRender(); };
+  const pick = k => { TH.sel = TH.sel === k ? null : k; thRender(); };
+  document.getElementById('th-sc').onclick = e => { const k = e.target.closest('circle')?.dataset.k; if (k) pick(k); };
+  document.getElementById('th-rk').onclick = e => { const k = e.target.closest('tr')?.dataset.k; if (k) pick(k); };
+  const sc = document.getElementById('th-sc');
+  if (TH.ro) TH.ro.disconnect();
+  TH.ro = new ResizeObserver(() => thDraw()); TH.ro.observe(sc);
+  thRender();
+}
+
+const thKey = g => g.sub || g.theme;
+const thVis = () => TH.P.groups.filter(g => !g.zuwenig && (TH.lv === 'sub' ? g.sub : !g.sub));
+const thAt = (g, t) => g.hist.find(h => h.d === TH.P.dates[t]) || null;
+
+function thRender() {
+  const P = TH.P, d = P.dates[TH.t];
+  document.querySelectorAll('.th-seg button').forEach(b => b.classList.toggle('on', b.dataset.lv === TH.lv));
+  document.getElementById('th-tmo').textContent = thD(d);
+  const seit = P.groups.filter(g => g.seit).map(g => g.seit).sort()[0];
+  document.getElementById('th-warn').textContent = seit && d < seit
+    ? `Rückschau: Die Körbe gibt es seit ${thD(seit)}. Ihre Mitglieder wurden mit heutigem Wissen gewählt, Werte davor sind geschönt.` : '';
+  thDraw(); thRank(); thDetail();
+}
+
+function thDraw() {
+  const sc = document.getElementById('th-sc'); if (!sc || !TH.P) return;
+  const W = sc.clientWidth, H = sc.clientHeight, small = W < 520; if (!W || !H) return;
+  const m = { l: small ? 34 : 44, r: 12, t: 12, b: 30 };
+  const pts = thVis().map(g => ({ g, h: thAt(g, TH.t) })).filter(p => p.h && p.h[TH.x] != null && p.h[TH.y] != null);
+  const all = thVis().flatMap(g => g.hist);
+  const ext = k => { const v = all.map(h => h[k]).filter(v => v != null); const a = Math.min(0, ...v), b = Math.max(0, ...v), p = (b - a) * .06; return [a - p, b + p]; };
+  const [x0, x1] = ext(TH.x), [y0, y1] = ext(TH.y);
+  const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+  const tick = (a, b) => { const raw = (b - a) / (small ? 4 : 7), p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].map(k => k * p).find(k => k >= raw), o = []; for (let v = Math.ceil(a / s) * s; v <= b; v += s) o.push(Math.round(v * 1e6) / 1e6); return o; };
+  let s = `<rect x="${X(x0)}" y="${Y(0)}" width="${X(x1) - X(x0)}" height="${Y(y0) - Y(0)}" fill="var(--red-dim)" opacity=".35"/>`;
+  s += tick(x0, x1).map(v => `<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--border)"/><text class="ax" x="${X(v)}" y="${H - m.b + 16}" text-anchor="middle">${thFmt(v)}</text>`).join('');
+  s += tick(y0, y1).map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--border)"/><text class="ax" x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${thFmt(v)}</text>`).join('');
+  s += `<line x1="${X(0)}" x2="${X(0)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--text-muted)" stroke-dasharray="3 3"/><line x1="${m.l}" x2="${W - m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--text-muted)" stroke-dasharray="3 3"/><text class="ax" x="${X(0) + 6}" y="${Y(0) - 6}">QQQ</text>`;
+  const lead = [...pts].sort((a, b) => b.h[TH.y] - a.h[TH.y]).slice(0, small ? 3 : 6).map(p => thKey(p.g));
+  if (TH.sel && !lead.includes(TH.sel)) lead.push(TH.sel);
+  const r = g => Math.max(4, Math.min(12, 2 + g.n * .8));
+  pts.sort((a, b) => (thKey(a.g) === TH.sel) - (thKey(b.g) === TH.sel));
+  s += pts.map(p => {
+    const on = thKey(p.g) === TH.sel || (!TH.sel && lead[0] === thKey(p.g));
+    const op = .3 + .7 * (p.h.b50 ?? 0) / 100;
+    return `<circle data-k="${thEsc(thKey(p.g))}" cx="${X(p.h[TH.x])}" cy="${Y(p.h[TH.y])}" r="${r(p.g)}" fill="${on ? 'var(--amber)' : 'var(--accent)'}" fill-opacity="${on ? 1 : op}" stroke="var(--card)" style="cursor:pointer"><title>${thEsc(thKey(p.g))}: ${thFmt(p.h[TH.x])} / ${thFmt(p.h[TH.y])} pp</title></circle>`;
+  }).join('');
+  const boxes = [];
+  for (const k of lead) {
+    const p = pts.find(q => thKey(q.g) === k); if (!p) continue;
+    let t = thKey(p.g); if (small && t.length > 18) t = t.slice(0, 17) + '…';
+    const w = t.length * 6.6, x = X(p.h[TH.x]), y = Y(p.h[TH.y]);
+    let bx = x + w + 14 < W - m.r ? x + r(p.g) + 4 : x - r(p.g) - 4 - w, by = y - 7;
+    while (boxes.some(b => !(bx + w < b.x || bx > b.x + b.w || by + 14 < b.y || by > b.y + 14))) by += 15;
+    boxes.push({ x: bx, y: by, w });
+    s += `<text x="${bx}" y="${by + 11}" font-weight="${k === TH.sel ? 700 : 500}">${thEsc(t)}</text>`;
+  }
+  s += `<text class="ax" x="${W - m.r}" y="${H - 3}" text-anchor="end">${TH_AX[TH.x]} (pp) →</text><text class="ax" x="${m.l + 4}" y="${m.t + 12}">↑ ${TH_AX[TH.y]}</text>`;
+  sc.innerHTML = s;
+}
+
+function thRank() {
+  const t = TH.t, last = TH.P.dates.length - 1;
+  const rows = thVis().map(g => ({ g, h: thAt(g, t) })).filter(r => r.h).sort((a, b) => (b.h[TH.y] ?? -1e9) - (a.h[TH.y] ?? -1e9));
+  document.getElementById('th-lt').textContent = `Rangliste nach ${TH_AX[TH.y]}`;
+  document.getElementById('th-rk').innerHTML = rows.map(({ g, h }) => `<tr data-k="${thEsc(thKey(g))}" class="${thKey(g) === TH.sel ? 'sel' : ''}">
+    <td>${thEsc(thKey(g))}<span class="muted">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel</span></td>
+    <td class="${thCls(h.w)}">${thFmt(h.w)}</td><td class="${thCls(h.m)}">${thFmt(h.m)}</td><td class="${thCls(h.q)}">${thFmt(h.q)}</td>
+    <td>${t === last ? g.weeks + '/4' : '—'}</td><td>${h.b50 ?? '—'} %</td></tr>`).join('');
+}
+
+function thDetail() {
+  const G = TH.P.groups.filter(g => !g.zuwenig);
+  const g = G.find(x => thKey(x) === TH.sel) || [...G.filter(x => x.sub)].sort((a, b) => b.now.m - a.now.m)[0];
+  const n = g.now;
+  document.getElementById('th-dm').innerHTML = `<div class="card-title">${thEsc(thKey(g))}</div>
+    <div class="th-sub" style="margin:-8px 0 12px">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · über 21 EMA ${n.b21} % · über 50 SMA ${n.b50} % · 1M &gt; QQQ ${n.pos} % · Träger ${thEsc(g.traeger.s)} (${thFmt(g.traeger.gap)} pp über Median)</div>
+    <div style="overflow-x:auto"><table class="th-tbl"><thead><tr><th>Titel</th><th>1W</th><th>1M</th><th>3M</th><th>&gt;21</th><th>&gt;50</th></tr></thead><tbody>
+    ${g.members.map(r => `<tr><td>${thEsc(r.s)}<span class="muted">${thEsc(r.name)}</span></td><td class="${thCls(r.w)}">${thFmt(r.w)}</td><td class="${thCls(r.m)}">${thFmt(r.m)}</td><td class="${thCls(r.q)}">${thFmt(r.q)}</td><td>${r.a21 ? 'ja' : 'nein'}</td><td>${r.a50 ? 'ja' : 'nein'}</td></tr>`).join('')}
+    </tbody></table></div><div class="th-note">Mitglieder: Stand Close ${thD(TH.P.stand)}, relativ zum QQQ in pp.</div>`;
+  const nw = (g.news || []).map(x => `<div class="th-news"><b>${thD(x.d)}</b> ${thEsc(x.t)}<span class="th-small">Vorlauf bis ${thD(x.vor)}: 1W ${thFmt(x.w_vor)} pp, 1M ${thFmt(x.m_vor)} pp · seitdem ${thFmt(x.danach)} pp gg. QQQ · <a href="${thEsc(x.src)}" target="_blank" rel="noopener">Quelle</a></span></div>`).join('');
+  const fk = (g.faktor || []).length
+    ? `<p style="font-size:13px">Läuft im Gleichschritt mit (Korrelation ≥ 0,85, 60 Tage): ${g.faktor.map(thEsc).join(' · ')}. Zählt als ein Signal, nicht als mehrere.</p>`
+    : '<p style="font-size:13px;color:var(--text-muted)">Kein anderer Korb läuft im Gleichschritt.</p>';
+  document.getElementById('th-dn').innerHTML = `<div class="card-title">News-Abgleich</div>${nw || '<p style="font-size:13px;color:var(--text-muted)">Kein datierter Katalysator eingetragen (themes/news.json).</p>'}
+    <div class="th-note">Lief der Korb schon vor der Nachricht, war er ein Frühsignal. Lief er erst danach, ist es nur eine Reaktion.</div>
+    <div class="card-title" style="margin-top:18px">Faktor</div>${fk}`;
+}
+
+// lokaler Test ohne Login: nur auf localhost
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.TT_themesTest = renderThemesPayload;
 
 </script>
 </body>
