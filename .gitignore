@@ -1,7 +1,7 @@
 .DS_Store
 *.csv
 *.png
-trading_tool_v1.html
+_archiv/
 trading-tool-181ce-firebase-adminsdk-fbsvc-e37af9bb04.json
 # firebase.json wird versioniert (seit 13.8.2026) — sie enthaelt die
 # hosting.ignore-Liste, die .git/ vom Deploy ausschliesst. Ging sie

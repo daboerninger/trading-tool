@@ -7,17 +7,23 @@ Live: https://trading-tool-181ce.web.app · Firebase-Projekt `trading-tool-181ce
 
 ## ⚠️ Wichtigste Regel für Änderungen
 
-**Der gesamte App-Code ist inline in `index.html`** — ein großes `<script type="module">` (~2000 Zeilen).
-Änderungen an der App IMMER in `index.html` machen.
+**Der gesamte App-Code ist inline in `index.html`**: CSS im `<style>`, die App in einem `<script type="module">` (~3.450 Zeilen, Stand 4.12.2026). Firebase 10.8 und Chart.js kommen vom CDN, es gibt keinen Build-Schritt.
 
-### Tote Dateien — NICHT verwenden, NICHT als Referenz lesen
-Diese werden von der laufenden App **nicht** geladen und sind veraltet. Sie lesen teils die **falschen** Firestore-Collections (leere top-level Collections) und führen in die Irre:
+Weitere Dateien:
+- `ibkr_bridge/` — lokale Brücke zur TWS (`http://127.0.0.1:8765`), siehe dortige README.
+- `themes/` — lokale Berechnung der Sub-Theme-Körbe (siehe unten).
+- `_archiv/` — die allererste Version und die alte Positions-Sizing-CSV. Nur lokal (in `.gitignore`), wird nicht deployt.
 
-- `js/` (alle Dateien: app.js, calculator.js, firebase-config.js, ibkr.js, journal.js, positions.js, stats.js) — alte modulare Version, durch das Inline-`index.html` ersetzt.
-- `css/style.css` — nicht referenziert (index.html nutzt inline CSS + Google-Fonts-CDN).
-- `trading_tool_v1.html` — allererste Version.
+Der Login läuft per `signInWithPopup`, ein `redirect.html` gibt es nicht mehr.
 
-Aktiv sind nur: **`index.html`** (die App) und **`redirect.html`** (OAuth-Redirect-Ziel, referenziert in index.html).
+### Aufbau der Oberfläche (seit 4.12.2026)
+Reiter in Tagesablauf-Reihenfolge: **Themes │ Kandidaten · Rechner │ Positionen │ Journal · Stats**. Startseite bleibt Positionen.
+- Reiterwechsel über `activateTab`; bereits geöffnete Reiter werden beim Wechsel neu gerendert (kein „Aktualisieren“-Knopf).
+- Meldungen über `showToast(msg, type, action)`; Fehler bleiben 6 s, mit Aktion (z. B. Rückgängig) 8 s.
+- Speichern und Löschen laufen über `syncTrack`; die Topbar zeigt den Sync-Stand (synchron / ausstehend / Fehler).
+- Farben nur über die CSS-Variablen (`--card`, `--card2`, `--accent`, `--green`, `--red`, `--amber`); die Chart-Farben (`CH`) werden daraus gelesen.
+- Edge-Schwelle `EDGE_SCHWELLE = 4`; 1–3 Edges gelten als Pilot.
+- Hintergrund der Änderungen: `../research/trading_tool_usability_2026-12-04.md`.
 
 ---
 
@@ -28,7 +34,7 @@ Aktiv sind nur: **`index.html`** (die App) und **`redirect.html`** (OAuth-Redire
 Alle Collections liegen als **Subcollections unter `users/{uid}/`** — NIE top-level (die sind leer!):
 
 ```
-users/OPfY8xdywLTU9wqWFwmtLRl7YFr2/positions/{docId}   status: 'offen' | 'closed_partial'
+users/OPfY8xdywLTU9wqWFwmtLRl7YFr2/positions/{docId}   status: 'offen'
 users/OPfY8xdywLTU9wqWFwmtLRl7YFr2/trades/{docId}      status: 'closed'   (abgeschlossenes Archiv)
 users/OPfY8xdywLTU9wqWFwmtLRl7YFr2/kandidaten/{docId}
 users/OPfY8xdywLTU9wqWFwmtLRl7YFr2/passes/{docId}
@@ -74,7 +80,8 @@ await db.collection('users').doc(UID).collection('positions').get();   // offene
 `/trail` (Stop nachziehen), `/entryline` & `/exitline` (TV-Linien), `/review` (Post-Trade-Analyse) — alle lesen die Subcollection oben. Details im Memory `reference_trading_skills`.
 
 ## Deploy
-`firebase deploy` (Hosting). Braucht echtes Terminal-Login. no-cache-Header sind in `firebase.json` gesetzt.
+`firebase deploy --only hosting`. Braucht echtes Terminal-Login. no-cache-Header sind in `firebase.json` gesetzt.
+Die `ignore`-Liste dort hält `.md`, `.json`, `.csv`, `_archiv/`, `ibkr_bridge/` und `themes/` vom Hosting fern. Neue Dateitypen im Ordner vorher dort prüfen.
 
 ---
 
