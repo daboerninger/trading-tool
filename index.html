@@ -193,6 +193,17 @@
 
     /* Tables */
     .journal-table-wrap { overflow-x: auto; }
+    .j-row { cursor: pointer; }
+    .j-row:hover td { background: var(--card2); }
+    .j-row .j-caret { display: inline-block; width: 12px; color: var(--text-muted); transition: transform .15s; }
+    .j-row.open .j-caret { transform: rotate(90deg); }
+    .j-detail td { background: var(--bg); padding: 14px 16px; white-space: normal; }
+    .j-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 18px; margin-bottom: 12px; }
+    .j-grid div { font-size: 12px; } .j-grid span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); margin-bottom: 2px; }
+    .j-detail textarea { width: 100%; min-height: 54px; font-size: 12px; }
+    .wartung { margin-top: 28px; font-size: 12px; color: var(--text-muted); }
+    .wartung summary { cursor: pointer; }
+    .wartung .wartung-body { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th { padding: 8px 12px; text-align: left; font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
     td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text-dim); vertical-align: middle; }
@@ -243,6 +254,9 @@
     .mt-8 { margin-top: 8px; } .mt-12 { margin-top: 12px; } .mt-16 { margin-top: 16px; }
     .mb-12 { margin-bottom: 12px; }
     .flex { display: flex; } .items-center { align-items: center; } .gap-8 { gap: 8px; }
+    /* 4.12.2026: Motto nur, wo es neben Brand und Sync-Anzeige Platz hat; E-Mail steht im Tooltip von Abmelden */
+    .topbar-motto { position:absolute;left:50%;transform:translateX(-50%);font-size:13px;color:var(--text-muted);font-style:italic;letter-spacing:.3px;white-space:nowrap; }
+    @media (max-width: 1100px) { .topbar-motto { display:none; } }
     .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 
     @media (max-width: 900px) { .grid-4 { grid-template-columns: 1fr 1fr !important; } .calc-layout { grid-template-columns: 1fr; } .stats-grid { grid-template-columns: 1fr 1fr; } }
@@ -252,7 +266,6 @@
       .tab-btn { padding: 10px 10px; font-size: 12px; }
       .topbar { padding: 0 12px; height: 48px; }
       .topbar-motto { display: none; }
-      #user-email { display: none; }
       .sync-txt { display: none; }
       .stats-grid { grid-template-columns: 1fr 1fr; }
       .card { padding: 14px; }
@@ -322,11 +335,10 @@
     }
     /* Reiter Themes — Sub-Theme-Koerbe (Daten: themes/run.sh → Firestore users/{uid}/themes/latest) */
     .th-head { display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px; }
-    .th-title { font-size:22px;font-weight:600;line-height:1.2;max-width:60ch; }
+    .th-title { max-width:70ch;line-height:1.35; }
     .th-sub { color:var(--text-muted);font-size:13px;margin-top:4px; }
     .th-kpis { display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px; }
-    .th-kpi b { display:block;font-family:'DM Mono',monospace;font-size:20px;font-weight:500;white-space:nowrap; }
-    .th-kpi span { color:var(--text-muted);font-size:12px; }
+    .th-kpis .stat-value { white-space:nowrap; }
     .th-grid { display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px; }
     .th-ctl { display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px; }
     .th-ctl select { width:auto; }
@@ -339,8 +351,8 @@
     .th-time output { font-family:'DM Mono',monospace;color:var(--text);white-space:nowrap; }
     .th-warn { font-size:12px;color:var(--amber);min-height:1.4em;margin-top:6px; }
     .th-list { max-height:min(62vh,560px);overflow:auto; }
-    .th-tbl { width:100%;border-collapse:collapse;font-size:12px; }
-    .th-tbl th { color:var(--text-muted);font-weight:500;text-align:right;padding:6px;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;background:var(--card); }
+    /* 4.12.2026: Kopfzeile wie die übrigen Tabellen (globales th), nur dichter und rechtsbündig */
+    .th-tbl th { text-align:right;padding:6px;position:sticky;top:0;background:var(--card); }
     .th-tbl td { padding:7px 6px;border-bottom:1px solid var(--border);text-align:right;font-family:'DM Mono',monospace;white-space:nowrap; }
     .th-tbl th:first-child,.th-tbl td:first-child { text-align:left;font-family:'DM Sans',sans-serif;white-space:normal; }
     .th-tbl tbody tr { cursor:pointer; }
@@ -392,12 +404,11 @@
   <div class="app-head">
   <header class="topbar">
     <div class="topbar-brand">Trading Tool</div>
-    <div class="topbar-motto" style="position:absolute;left:50%;transform:translateX(-50%);font-size:13px;color:var(--text-muted);font-style:italic;letter-spacing:0.3px">
+    <div class="topbar-motto">
       Discipline isn't a talent. It's a daily decision.
     </div>
     <div style="display:flex;align-items:center;gap:16px">
       <span id="sync-status" class="sync-status"></span>
-      <span id="user-email" style="font-size:11px;color:var(--text-muted)"></span>
       <button id="btn-logout" class="btn btn-ghost btn-sm">Abmelden</button>
     </div>
   </header>
@@ -486,7 +497,7 @@
 
 <div class="modal-overlay" id="modal-pass-grund">
   <div class="modal">
-    <div class="modal-title">Pass · <span id="pg-ticker" style="color:var(--accent)"></span></div>
+    <div class="modal-title" id="pg-title">Pass · <span id="pg-ticker" style="color:var(--accent)"></span></div>
     <div class="field mb-12">
       <label>Warum gepasst?</label>
       <textarea id="pg-grund" rows="3" placeholder="z.B. Setup nicht sauber, Markt schwach, zu spät, kein klarer Trigger..."></textarea>
@@ -537,7 +548,7 @@ onAuthStateChanged(auth, user => {
   if (user) {
     document.getElementById('login-overlay').style.display = 'none';
     document.getElementById('app').style.display = 'flex';
-    document.getElementById('user-email').textContent = user.email;
+    document.getElementById('btn-logout').title = 'Angemeldet als ' + user.email;
     if (!bootstrapped) { bootstrapped = true; bootstrap(); }
   } else {
     document.getElementById('login-overlay').style.display = 'flex';
@@ -742,8 +753,25 @@ document.addEventListener('click', e => {
   if (g) activateTab(g.dataset.goto);
 });
 
-function openModal(id)  { document.getElementById(id).classList.add('open'); }
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+// 4.12.2026: geschlossene Modals sind inert (nicht per Tab erreichbar, nicht im Accessibility-Baum);
+// beim Öffnen Fokus aufs erste Feld, beim Schließen zurück zum auslösenden Element
+const modalReturn = {};
+function openModal(id) {
+  const m = document.getElementById(id);
+  modalReturn[id] = document.activeElement;
+  m.inert = false; m.classList.add('open');
+  setTimeout(() => m.querySelector('input:not([type=hidden]):not([disabled]),select,textarea')?.focus(), 30);
+}
+function closeModal(id) {
+  const m = document.getElementById(id);
+  m.classList.remove('open'); m.inert = true;
+  const r = modalReturn[id]; if (r && document.contains(r)) r.focus?.();
+}
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.inert = !o.classList.contains('open');
+  o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+  const t = o.querySelector('[id$="-title"]'); if (t) o.setAttribute('aria-labelledby', t.id);
+});
 
 // Close modals on overlay click
 document.querySelectorAll('.modal-overlay').forEach(o =>
@@ -2364,6 +2392,31 @@ function cmpTrades(a, b, key, type, dir) {
   return av < bv ? -1 * mul : av > bv ? 1 * mul : 0;
 }
 
+function escHtml(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escAttr(v) { return escHtml(v).replace(/"/g,'&quot;'); }
+
+function tradeDetail(t) {
+  const eur = v => v > 0 ? fmt(v) + ' €' : '—';
+  const f = [
+    ['Trigger', eur(t.entry_trigger)],
+    ['Hard-Stopp', eur(t.stopp_hard)],
+    ['Letzter Stopp', eur(t.stopp_aktuell)],
+    ['Risiko / ATR', t.risk_atr ? fmt(t.risk_atr, 2) + '×' : '—'],
+    ['ATR %', t.atr_pct ? fmt(t.atr_pct, 2) + ' %' : '—'],
+    ['Edges', t.edge_count != null ? t.edge_count + (t.edge_multi > 1 ? ' · 125 %' : '') : '—'],
+    ['Modus', t.modus || '—'],
+    ['Entry-Methode', t.entry_methode === '10min' ? '10-Min-Bar' : t.entry_methode === 'tages' ? 'Tages-Bar' : '—'],
+    ['Theme', escHtml(t.theme) || '—'],
+    ['FOMO', t.fomo ? 'Ja' : 'Nein'],
+  ];
+  const tv = (t.teilverkäufe || []).map(x => `${fmtDate(x.datum)}: ${x.shares} Stk @ ${fmt(x.kurs)} €`).join(' · ');
+  if (tv) f.push(['Teilverkäufe', tv]);
+  if (t.edge_multi_grund) f.push(['Begründung 125 %', escHtml(t.edge_multi_grund)]);
+  return `<div class="j-grid">${f.map(([l, v]) => `<div><span>${l}</span>${v}</div>`).join('')}</div>
+    <div class="field"><label>Lernpunkt</label>
+    <textarea class="j-lern" data-id="${t.id}" placeholder="Was nehme ich aus dem Trade mit?">${escHtml(t.lernpunkt)}</textarea></div>`;
+}
+
 function renderJournalTrades() {
   const { key, type, dir } = journalSort;
   const trades = [...LS.get(KEY_TRADES)].sort((a, b) => cmpTrades(a, b, key, type, dir));
@@ -2374,10 +2427,7 @@ function renderJournalTrades() {
   container.innerHTML = `
     <div class="section-header mb-12">
       <span class="text-muted">${trades.length} Trades${trades.length > JOURNAL_LIMIT && !journalShowAll ? ` · angezeigt ${JOURNAL_LIMIT}` : ''}</span>
-      <div style="display:flex;gap:8px">
-        <button class="btn btn-ghost btn-sm" id="btn-recalc-pnl">P&L R neu berechnen</button>
-        <button class="btn btn-ghost btn-sm" id="btn-export-trades">CSV Export</button>
-      </div>
+      <button class="btn btn-ghost btn-sm" id="btn-export-trades">CSV Export</button>
     </div>
     <div class="card journal-table-wrap">
       <table>
@@ -2400,8 +2450,8 @@ function renderJournalTrades() {
           : `<th>${c.label}</th>`).join('')}
         </tr></thead>
         <tbody>${(journalShowAll ? trades : trades.slice(0, JOURNAL_LIMIT)).map(t => `
-          <tr>
-            <td><strong class="text-mono">${t.ticker}</strong></td>
+          <tr class="j-row" data-id="${t.id}" title="Klicken für alle Angaben">
+            <td><span class="j-caret">›</span><strong class="text-mono">${t.ticker}</strong></td>
             <td>${fmtDate(t.kaufdatum)}</td>
             <td>${fmtDate(t.exit_datum)}</td>
             <td class="text-muted">${t.haltedauer != null ? t.haltedauer+' HT' : '—'}</td>
@@ -2416,12 +2466,33 @@ function renderJournalTrades() {
             <td><span class="badge badge-gray">${t.exit_grund||'—'}</span></td>
             <td>${t.setup_grad ? `<span class="badge badge-gray">${t.setup_grad}</span>` : '—'}</td>
             <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted)"
-                title="${t.lernpunkt||''}">${t.lernpunkt||'—'}</td>
-          </tr>`).join('')}
+                title="${escAttr(t.lernpunkt)}">${escHtml(t.lernpunkt)||'—'}</td>
+          </tr>
+          <tr class="j-detail" data-id="${t.id}" hidden><td colspan="13">${tradeDetail(t)}</td></tr>`).join('')}
         </tbody>
       </table>
     </div>
-    ${trades.length > JOURNAL_LIMIT ? `<div style="text-align:center;margin-top:12px"><button class="btn btn-ghost btn-sm" id="btn-journal-all">${journalShowAll ? `Nur die ersten ${JOURNAL_LIMIT} zeigen` : `Alle ${trades.length} Trades anzeigen`}</button></div>` : ''}`;
+    ${trades.length > JOURNAL_LIMIT ? `<div style="text-align:center;margin-top:12px"><button class="btn btn-ghost btn-sm" id="btn-journal-all">${journalShowAll ? `Nur die ersten ${JOURNAL_LIMIT} zeigen` : `Alle ${trades.length} Trades anzeigen`}</button></div>` : ''}
+    <details class="wartung"><summary>Wartung</summary>
+      <div class="wartung-body"><button class="btn btn-ghost btn-sm" id="btn-recalc-pnl">P&L R neu berechnen</button>
+      <span>Rechnet P&L € und R aller Trades aus Entry, Exit-Kurs und Hard-Stopp neu. Nur nötig nach einer Korrektur dieser Felder.</span></div>
+    </details>`;
+
+  // 4.12.2026: Zeile aufklappen zeigt alle Felder; Lernpunkt nachträglich editierbar
+  container.querySelectorAll('.j-row').forEach(tr => tr.addEventListener('click', () => {
+    const det = container.querySelector(`.j-detail[data-id="${tr.dataset.id}"]`);
+    det.hidden = !det.hidden; tr.classList.toggle('open', !det.hidden);
+  }));
+  container.querySelectorAll('.j-lern').forEach(ta => ta.addEventListener('change', () => {
+    const all = LS.get(KEY_TRADES);
+    const t = all.find(x => x.id === ta.dataset.id);
+    if (!t) return;
+    t.lernpunkt = ta.value.trim();
+    LS.set(KEY_TRADES, all); saveToFirestore('trades', t);
+    const cell = container.querySelector(`.j-row[data-id="${t.id}"] td:last-child`);
+    if (cell) { cell.textContent = t.lernpunkt || '—'; cell.title = t.lernpunkt; }
+    showToast('Lernpunkt gespeichert', 'success');
+  }));
 
   document.getElementById('btn-export-trades').addEventListener('click', () => exportCSV(trades, 'trades'));
   document.getElementById('btn-journal-all')?.addEventListener('click', () => { journalShowAll = !journalShowAll; renderJournalTrades(); });
@@ -2471,9 +2542,15 @@ function renderJournalPasses() {
 
   if (!passes.length) { container.innerHTML = `<div class="empty-state"><p>Noch keine Pässe</p></div>`; return; }
 
+  // 4.12.2026: Follow-ups nach 5 bzw. 10 Handelstagen als fällig markieren — nur 15 Handelstage
+  // lang; danach ist die Beobachtung nicht mehr frisch, und alte Lücken würden nur Badges stapeln
+  const heute = new Date().toISOString().split('T')[0];
+  const faellig = (p, n, feld) => { const ht = tradingDaysBetween(p.datum, heute) ?? 0; return !p[feld] && ht >= n && ht < n + 15; };
+  const nFaellig = passes.reduce((s, p) => s + faellig(p, 5, 'followup_5t') + faellig(p, 10, 'followup_10t'), 0);
+
   container.innerHTML = `
     <div class="section-header mb-12">
-      <span class="text-muted">${passes.length} Einträge</span>
+      <span class="text-muted">${passes.length} Einträge${nFaellig ? ` · <span style="color:var(--amber)">${nFaellig} Follow-up${nFaellig > 1 ? 's' : ''} fällig</span>` : ''}</span>
       <button class="btn btn-ghost btn-sm" id="btn-export-passes">CSV Export</button>
     </div>
     <div class="card journal-table-wrap">
@@ -2492,9 +2569,11 @@ function renderJournalPasses() {
               value="${(p.grund||'').replace(/"/g,'&quot;')}" placeholder="Warum gepasst?"
               style="font-size:11px;padding:4px 7px;min-width:160px"></td>
             <td><input type="text" class="pass-field" data-id="${p.id}" data-field="followup_5t"
-              value="${p.followup_5t||''}" placeholder="Was passierte..." style="font-size:11px;padding:4px 7px;min-width:120px"></td>
+              value="${escAttr(p.followup_5t)}" placeholder="Was passierte..." style="font-size:11px;padding:4px 7px;min-width:120px">
+              ${faellig(p, 5, 'followup_5t') ? '<span class="badge badge-amber" style="display:table;margin-top:4px">+5T fällig</span>' : ''}</td>
             <td><input type="text" class="pass-field" data-id="${p.id}" data-field="followup_10t"
-              value="${p.followup_10t||''}" placeholder="Was passierte..." style="font-size:11px;padding:4px 7px;min-width:120px"></td>
+              value="${escAttr(p.followup_10t)}" placeholder="Was passierte..." style="font-size:11px;padding:4px 7px;min-width:120px">
+              ${faellig(p, 10, 'followup_10t') ? '<span class="badge badge-amber" style="display:table;margin-top:4px">+10T fällig</span>' : ''}</td>
             <td><select class="pass-decision" data-id="${p.id}" style="font-size:11px;padding:4px 7px">
               <option value="">—</option>
               <option value="Ja"  ${p.entscheidung_richtig==='Ja'  ?'selected':''}>Ja</option>
@@ -2511,6 +2590,7 @@ function renderJournalPasses() {
       const idx = all.findIndex(p => p.id === e.target.dataset.id);
       if (idx >= 0) { all[idx][e.target.dataset.field] = e.target.value; LS.set(KEY_PASSES, all); saveToFirestore('passes', all[idx]); }
       showToast('Gespeichert', 'success');
+      if (e.target.dataset.field.startsWith('followup')) renderJournalPasses();
     });
   });
   document.querySelectorAll('.pass-decision').forEach(sel => {
@@ -2557,7 +2637,7 @@ function initStats() {
     <div id="stats-body">
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-label">Win Rate</div><div class="stat-value" id="kpi-wr">—</div></div>
-      <div class="stat-card"><div class="stat-label">Ø R/R</div><div class="stat-value" id="kpi-rr">—</div></div>
+      <div class="stat-card"><div class="stat-label">Ø R pro Trade</div><div class="stat-value" id="kpi-rr">—</div></div>
       <div class="stat-card"><div class="stat-label">Ø Haltedauer (HT)</div><div class="stat-value" id="kpi-hold">—</div></div>
       <div class="stat-card"><div class="stat-label">Trades gesamt</div><div class="stat-value" id="kpi-total">—</div></div>
     </div>
@@ -3088,14 +3168,14 @@ function renderThemesPayload(P) {
   const nNew = TH.signals.filter(s => s.d === P.stand).length;
   document.getElementById('tab-themes').innerHTML = `
     <div class="th-head"><div>
-      <div class="th-title">${thEsc(bt.theme)} führt seit ${bt.weeks} von 4 Wochen, ${thEsc(bs.sub)} ist das stärkste Sub-Theme</div>
+      <div class="section-title th-title">${thEsc(bt.theme)} führt seit ${bt.weeks} von 4 Wochen, ${thEsc(bs.sub)} ist das stärkste Sub-Theme</div>
       <div class="th-sub">Eigene Körbe unterhalb der Theme-ETFs · Median der Mitglieder relativ zum QQQ · Messobjekte, keine Kandidaten</div>
     </div>${thStatusBadge(P)}</div>
     <div class="th-kpis">
-      <div class="card th-kpi"><b class="${thCls(bt.now.m)}">${thFmt(bt.now.m)} pp</b><span>${thEsc(bt.theme)} · 1M rel. QQQ</span></div>
-      <div class="card th-kpi"><b class="${thCls(bs.now.m)}">${thFmt(bs.now.m)} pp</b><span>${thEsc(bs.sub)} · 1M</span></div>
-      <div class="card th-kpi"><b>${nPos} / ${subs.length}</b><span>Sub-Themes mit 1M &gt; QQQ</span></div>
-      <div class="card th-kpi"><b>${nNew}</b><span>neue Signale am ${thD(P.stand)}</span></div>
+      <div class="stat-card"><div class="stat-label">${thEsc(bt.theme)} · 1M rel. QQQ</div><div class="stat-value ${thCls(bt.now.m)}">${thFmt(bt.now.m)} pp</div></div>
+      <div class="stat-card"><div class="stat-label">${thEsc(bs.sub)} · 1M</div><div class="stat-value ${thCls(bs.now.m)}">${thFmt(bs.now.m)} pp</div></div>
+      <div class="stat-card"><div class="stat-label">Sub-Themes mit 1M &gt; QQQ</div><div class="stat-value">${nPos} / ${subs.length}</div></div>
+      <div class="stat-card"><div class="stat-label">Neue Signale am ${thD(P.stand)}</div><div class="stat-value">${nNew}</div></div>
     </div>
     <div class="th-grid">
       <div class="card">
@@ -3244,7 +3324,7 @@ function thSignals() {
     return [`${thFmt(md)} pp`, `${Math.round(100 * xs.filter(v => v > 0).length / xs.length)} % positiv · n=${xs.length}`];
   };
   el.innerHTML = `<div class="card-title">Signale und Rückblick</div>
-    <div class="th-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${['', ...Object.keys(TH_RULE), 'handel', 'beob'].map(r => { const [v, t] = stat(r); const lbl = r === 'handel' ? 'Mit ≥ 2 handelbaren Titeln' : r === 'beob' ? 'Nur beobachten' : r ? TH_RULE[r] : 'Alle Signale'; return `<div class="th-kpi" style="background:var(--card2);border-radius:var(--radius-sm);padding:10px 12px"><b style="font-size:16px">${v}</b><span>${lbl} · Median nach 10 Tagen<br>${t}</span></div>`; }).join('')}</div>
+    <div class="th-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${['', ...Object.keys(TH_RULE), 'handel', 'beob'].map(r => { const [v, t] = stat(r); const lbl = r === 'handel' ? 'Mit ≥ 2 handelbaren Titeln' : r === 'beob' ? 'Nur beobachten' : r ? TH_RULE[r] : 'Alle Signale'; return `<div class="stat-card" style="padding:12px 14px"><div class="stat-label">${lbl} · Median nach 10 Tagen</div><div class="stat-value" style="font-size:18px">${v}</div><span class="th-small" style="margin-top:4px">${t}</span></div>`; }).join('')}</div>
     <div class="th-list" style="max-height:420px"><table class="th-tbl"><thead><tr><th>Signal</th><th>Datum</th><th>+5 T</th><th>+10 T</th><th>+20 T</th></tr></thead><tbody>
     ${S.map(s => `<tr data-k="${thEsc(s.sub)}"><td>${thEsc(s.sub)} <span class="badge badge-amber">${TH_RULE[s.rule] || thEsc(s.rule)}</span>${s.rueckschau ? ' <span class="badge badge-gray" title="Korb wurde erst nach diesem Datum angelegt">Rückschau</span>' : ''}${s.nur_beobachten ? ' <span class="badge badge-gray" title="weniger als 2 handelbare Titel">nur beobachten</span>' : ''}<span class="muted">${thEsc(s.text)}</span></td>
       <td>${thD(s.d)}</td>${['5', '10', '20'].map(k => `<td class="${thCls(s.forward?.[k])}">${thFmt(s.forward?.[k])}</td>`).join('')}</tr>`).join('')}
