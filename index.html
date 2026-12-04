@@ -20,32 +20,35 @@
       --amber: #FBBF24; --amber-dim: rgba(251,191,36,0.15);
       --text: #E2E8F0; --text-muted: #8999B5; --text-dim: #A0ADBF;
       --radius: 10px; --radius-sm: 6px;
+      /* 4.12.2026 (C6): feste Skalen. Schrift 10 nur für Versal-Labels, 14 = Fließtext */
+      --fs-xs: 10px; --fs-sm: 11px; --fs-base: 12px; --fs-md: 13px; --fs-body: 14px; --fs-lg: 15px; --fs-xl: 20px; --fs-2xl: 24px;
+      /* Abstände zwischen Elementen (margin/gap): 4 · 8 · 12 · 16 · 24 · 32 */
     }
 
-    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; line-height: 1.5; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: var(--fs-body); line-height: 1.5; }
     ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 
     #app { display: flex; flex-direction: column; min-height: 100vh; }
 
     /* Topbar */
     .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 24px; height: 54px; background: var(--card); border-bottom: 1px solid var(--border); flex-shrink: 0; position: relative; }
-    .sync-status { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+    .sync-status { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text-muted); white-space: nowrap; }
     .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
     .sync-status.ok .sync-dot { background: var(--green); }
     .sync-status.wait .sync-dot { background: var(--amber); }
     .sync-status.err .sync-dot { background: var(--red); } .sync-status.err { color: var(--red); }
-    .topbar-brand { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; }
+    .topbar-brand { font-family: 'DM Mono', monospace; font-size: var(--fs-base); color: var(--accent); letter-spacing: 2px; text-transform: uppercase; }
 
     /* Kopf (Topbar + Reiter) bleibt beim Scrollen stehen (4.12.2026) */
     .app-head { position: sticky; top: 0; z-index: 100; }
 
     /* Tabs */
     .tab-nav { display: flex; align-items: center; gap: 2px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--border); flex-shrink: 0; }
-    .tab-sep { width: 1px; height: 18px; background: var(--border); margin: 0 6px; flex-shrink: 0; }
-    .tab-count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--card2); color: var(--text-dim); font-family: 'DM Mono', monospace; font-size: 11px; line-height: 18px; text-align: center; }
+    .tab-sep { width: 1px; height: 18px; background: var(--border); margin: 0 8px; flex-shrink: 0; }
+    .tab-count { display: inline-block; min-width: 18px; margin-left: 8px; padding: 0 5px; border-radius: 9px; background: var(--card2); color: var(--text-dim); font-family: 'DM Mono', monospace; font-size: var(--fs-sm); line-height: 18px; text-align: center; }
     .tab-count:empty { display: none; }
     .tab-btn.active .tab-count { background: var(--accent-dim); color: var(--accent); }
-    .tab-btn { padding: 12px 18px; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-muted); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: color .15s, border-color .15s; white-space: nowrap; }
+    .tab-btn { padding: 12px 18px; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-muted); font-family: 'DM Sans', sans-serif; font-size: var(--fs-md); font-weight: 500; cursor: pointer; transition: color .15s, border-color .15s; white-space: nowrap; }
     .tab-btn:hover { color: var(--text); }
     .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
 
@@ -56,32 +59,32 @@
 
     /* Cards */
     .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
-    .card-title { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 16px; }
+    .card-title { font-size: var(--fs-sm); font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 16px; }
 
     /* Grids */
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
 
     /* Form */
-    .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 11px; font-weight: 500; color: var(--text-muted); letter-spacing: .5px; text-transform: uppercase; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: var(--fs-sm); font-weight: 500; color: var(--text-muted); letter-spacing: .5px; text-transform: uppercase; }
     input[type=text], input[type=number], input[type=date], select, textarea {
       background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text);
-      font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 8px 10px; outline: none; transition: border-color .15s; width: 100%;
+      font-family: 'DM Sans', sans-serif; font-size: var(--fs-md); padding: 8px 10px; outline: none; transition: border-color .15s; width: 100%;
     }
     input:focus, select:focus, textarea:focus { border-color: var(--accent); }
     input[readonly] { color: var(--text-dim); cursor: default; }
     select option { background: var(--card); }
 
     /* Buttons */
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 16px; border: none; border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: opacity .15s; white-space: nowrap; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 16px; border: none; border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: var(--fs-md); font-weight: 500; cursor: pointer; transition: opacity .15s; white-space: nowrap; }
     .btn:hover { opacity: .85; } .btn:disabled { opacity: .4; cursor: not-allowed; }
     /* Dunkle Schrift auf farbigen Flaechen: weiss hatte auf Blau 3,2:1 und auf Rot 2,8:1 (4.12.2026) */
     .btn-primary { background: var(--accent); color: #0D0F14; }
     .btn-success { background: var(--green); color: #0D0F14; }
     .btn-danger  { background: var(--red); color: #0D0F14; }
     .btn-ghost   { background: var(--card2); color: var(--text-dim); border: 1px solid var(--border); }
-    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-sm { padding: 5px 10px; font-size: var(--fs-base); }
     .w-full { width: 100%; }
 
     /* Calculator */
@@ -96,23 +99,23 @@
     .edge-check.checked .check-box { border-color: var(--accent); background: var(--accent); }
     .check-box svg { display: none; }
     .edge-check.checked .check-box svg { display: block; }
-    .edge-check span { font-size: 12px; color: var(--text-dim); }
+    .edge-check span { font-size: var(--fs-base); color: var(--text-dim); }
     .edge-check.checked span { color: var(--text); }
     /* Gruppen-Ueberschriften: Kriterien 1-4 messen die Aktie, 5-7 das Tape (Befund 21.8.2026) */
-    .edge-group-label { grid-column: 1 / -1; font-size: 11px; font-weight: 600; letter-spacing: .04em;
+    .edge-group-label { grid-column: 1 / -1; font-size: var(--fs-sm); font-weight: 600; letter-spacing: .04em;
       text-transform: uppercase; color: var(--text-muted); margin: 4px 0 -2px; }
 
     /* Result panel */
     .result-panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; position: sticky; top: 0; }
     .result-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
     .result-row:last-of-type { border-bottom: none; }
-    .result-label { font-size: 12px; color: var(--text-muted); }
-    .result-value { font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500; color: var(--text); }
+    .result-label { font-size: var(--fs-base); color: var(--text-muted); }
+    .result-value { font-family: 'DM Mono', monospace; font-size: var(--fs-body); font-weight: 500; color: var(--text); }
     .result-value.accent { color: var(--accent); } .result-value.green { color: var(--green); }
     .result-value.red { color: var(--red); } .result-value.amber { color: var(--amber); }
-    .result-value.big { font-size: 20px; }
+    .result-value.big { font-size: var(--fs-xl); }
     .checks-list { margin: 12px 0; }
-    .check-item { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 12px; }
+    .check-item { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: var(--fs-base); }
     .check-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
     .check-dot.pass { background: var(--green); } .check-dot.fail { background: var(--red); } .check-dot.warn { background: var(--amber); }
     .btn-row { display: flex; gap: 8px; margin-top: 16px; }
@@ -121,29 +124,29 @@
 
     /* Rechner-Umbau (4.12.2026) */
     .calc-basis { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: end; }
-    .calc-mini-label { display: block; font-size: 11px; font-weight: 500; color: var(--text-muted); letter-spacing: .5px; text-transform: uppercase; margin-bottom: 5px; }
+    .calc-mini-label { display: block; font-size: var(--fs-sm); font-weight: 500; color: var(--text-muted); letter-spacing: .5px; text-transform: uppercase; margin-bottom: 4px; }
     .calc-mini-label strong { text-transform: none; }
     .calc-settings { margin-top: 12px; }
-    .calc-settings > summary { list-style: none; cursor: pointer; font-size: 12px; color: var(--text-dim); display: flex; gap: 8px; align-items: center; }
+    .calc-settings > summary { list-style: none; cursor: pointer; font-size: var(--fs-base); color: var(--text-dim); display: flex; gap: 8px; align-items: center; }
     .calc-settings > summary::-webkit-details-marker { display: none; }
-    .calc-edit-link { color: var(--accent); font-size: 12px; }
+    .calc-edit-link { color: var(--accent); font-size: var(--fs-base); }
     .calc-settings[open] .calc-edit-link::after { content: ' ▾'; }
     .calc-settings:not([open]) .calc-edit-link::after { content: ' ▸'; }
-    .calc-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+    .calc-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
     .calc-order { display: flex; flex-direction: column; gap: 8px; }
-    .calc-start-row { display: flex; gap: 6px; }
+    .calc-start-row { display: flex; gap: 8px; }
     .calc-start-row input { flex: 1; }
-    .calc-links { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 14px; flex-wrap: wrap; }
-    .link-btn { background: none; border: 0; padding: 4px 2px; font: inherit; font-size: 12px; color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; cursor: pointer; }
+    .calc-links { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+    .link-btn { background: none; border: 0; padding: 4px 2px; font: inherit; font-size: var(--fs-base); color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; cursor: pointer; }
     .link-btn:hover { color: var(--accent); }
     /* Segment-Umschalter (gemeinsam fuer Rechner und Themes) */
     .seg, .th-seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
-    .seg button, .th-seg button { background: none; border: 0; color: var(--text-muted); font: inherit; font-size: 12px; padding: 8px 12px; cursor: pointer; white-space: nowrap; }
+    .seg button, .th-seg button { background: none; border: 0; color: var(--text-muted); font: inherit; font-size: var(--fs-base); padding: 8px 12px; cursor: pointer; white-space: nowrap; }
     .seg button.on, .th-seg button.on { background: var(--accent-dim); color: var(--accent); }
     /* Mobile Ergebniszeile im Rechner (nur einspaltig sichtbar) */
     .calc-mbar { display: none; }
     @media (max-width: 900px) {
-      .calc-mbar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; padding: 12px 16px; background: var(--card2); border: 0; border-top: 1px solid var(--border); color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; text-align: center; cursor: pointer; }
+      .calc-mbar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; padding: 12px 16px; background: var(--card2); border: 0; border-top: 1px solid var(--border); color: var(--text); font-family: 'DM Mono', monospace; font-size: var(--fs-md); text-align: center; cursor: pointer; }
       #tab-calc .calc-layout { padding-bottom: 56px; }
       .result-panel { position: static; }
     }
@@ -151,43 +154,43 @@
 
     /* Positions */
     .position-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 12px; }
-    .position-ticker { font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; }
-    .position-meta { display: flex; gap: 12px; font-size: 12px; color: var(--text-muted); flex-wrap: wrap; margin-top: 4px; }
+    .position-ticker { font-family: 'DM Mono', monospace; font-size: var(--fs-xl); font-weight: 500; }
+    .position-meta { display: flex; gap: 12px; font-size: var(--fs-base); color: var(--text-muted); flex-wrap: wrap; margin-top: 4px; }
     .stopp-row { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
-    .stopp-pill { padding: 4px 10px; border-radius: 20px; font-family: 'DM Mono', monospace; font-size: 11px; background: var(--bg); border: 1px solid var(--border); color: var(--text-muted); }
+    .stopp-pill { padding: 4px 10px; border-radius: 20px; font-family: 'DM Mono', monospace; font-size: var(--fs-sm); background: var(--bg); border: 1px solid var(--border); color: var(--text-muted); }
     .stopp-pill.current { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); font-weight: 500; }
     .stopp-pill.breakeven { background: var(--green-dim); border-color: var(--green); color: var(--green); }
     .stopp-pill.hard { background: var(--red-dim); border-color: var(--red); color: var(--red); }
     .stopp-pill:not(.current) { cursor: pointer; }
     .stopp-pill:not(.current):hover { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
-    .trailing-result { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-    .trailing-opt { padding: 4px 10px; border-radius: 20px; font-family: 'DM Mono', monospace; font-size: 11px; background: var(--bg); border: 1px solid var(--border); color: var(--text-dim); cursor: pointer; transition: border-color .15s; }
+    .trailing-result { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .trailing-opt { padding: 4px 10px; border-radius: 20px; font-family: 'DM Mono', monospace; font-size: var(--fs-sm); background: var(--bg); border: 1px solid var(--border); color: var(--text-dim); cursor: pointer; transition: border-color .15s; }
     .trailing-opt:hover { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
-    .position-actions { display: flex; gap: 8px; margin-top: 14px; align-items: center; }
+    .position-actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
     /* Positionskarte (4.12.2026) */
     .stopp-pill { font-family: 'DM Mono', monospace; line-height: 1.4; }
     button.stopp-pill { cursor: pointer; }
     .position-ticker .badge { font-family: 'DM Sans', sans-serif; vertical-align: middle; margin-left: 4px; }
     .pos-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
     .pos-pnl { text-align: right; font-family: 'DM Mono', monospace; white-space: nowrap; }
-    .pos-pnl-r { font-size: 20px; font-weight: 500; }
-    .pos-pnl-sub { font-size: 12px; }
-    .pos-kurs-row { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .pos-pnl-r { font-size: var(--fs-xl); font-weight: 500; }
+    .pos-pnl-sub { font-size: var(--fs-base); }
+    .pos-kurs-row { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
     .pos-kurs-row .field { width: 170px; }
-    .pos-dist { font-family: 'DM Mono', monospace; font-size: 13px; padding-bottom: 8px; }
-    .pos-lbl { font-family: 'DM Sans', sans-serif; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; }
+    .pos-dist { font-family: 'DM Mono', monospace; font-size: var(--fs-md); padding-bottom: 8px; }
+    .pos-lbl { font-family: 'DM Sans', sans-serif; font-size: var(--fs-sm); color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; }
     .pos-stopp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
-    .pos-stopp .pos-lbl { margin-right: 2px; }
-    .pos-trail { display: inline-flex; gap: 6px; margin-left: auto; }
-    .pos-trail input { width: 150px; padding: 5px 8px; font-size: 12px; }
+    .pos-stopp .pos-lbl { margin-right: 4px; }
+    .pos-trail { display: inline-flex; gap: 8px; margin-left: auto; }
+    .pos-trail input { width: 150px; padding: 5px 8px; font-size: var(--fs-base); }
     @media (max-width: 600px) {
       .stopp-pill, .pos-trail .btn, .position-actions .btn { min-height: 38px; }
       .pos-trail { margin-left: 0; width: 100%; } .pos-trail input { flex: 1; width: auto; }
     }
 
     /* Sub tabs */
-    .sub-tab-nav { display: flex; gap: 2px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
-    .sub-tab-btn { padding: 8px 16px; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-muted); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; margin-bottom: -1px; transition: color .15s, border-color .15s; }
+    .sub-tab-nav { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+    .sub-tab-btn { padding: 8px 16px; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-muted); font-family: 'DM Sans', sans-serif; font-size: var(--fs-md); font-weight: 500; cursor: pointer; margin-bottom: -1px; transition: color .15s, border-color .15s; }
     .sub-tab-btn:hover { color: var(--text); }
     .sub-tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
 
@@ -198,21 +201,21 @@
     .j-row .j-caret { display: inline-block; width: 12px; color: var(--text-muted); transition: transform .15s; }
     .j-row.open .j-caret { transform: rotate(90deg); }
     .j-detail td { background: var(--bg); padding: 14px 16px; white-space: normal; }
-    .j-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px 18px; margin-bottom: 12px; }
-    .j-grid div { font-size: 12px; } .j-grid span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); margin-bottom: 2px; }
+    .j-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px 16px; margin-bottom: 12px; }
+    .j-grid div { font-size: var(--fs-base); } .j-grid span { display: block; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); margin-bottom: 4px; }
     .j-detail-in { position: sticky; left: 16px; max-width: min(900px, calc(100vw - 90px)); }
-    .j-detail textarea { width: 100%; min-height: 54px; font-size: 12px; }
-    .wartung { margin-top: 28px; font-size: 12px; color: var(--text-muted); }
+    .j-detail textarea { width: 100%; min-height: 54px; font-size: var(--fs-base); }
+    .wartung { margin-top: 32px; font-size: var(--fs-base); color: var(--text-muted); }
     .wartung summary { cursor: pointer; }
-    .wartung .wartung-body { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th { padding: 8px 12px; text-align: left; font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
+    .wartung .wartung-body { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: var(--fs-base); }
+    th { padding: 8px 12px; text-align: left; font-size: var(--fs-xs); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
     td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text-dim); vertical-align: middle; }
     tr:last-child td { border-bottom: none; } tr:hover td { background: var(--card2); }
     td.mono { font-family: 'DM Mono', monospace; }
 
     /* Badges */
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: var(--fs-sm); font-weight: 500; }
     .badge-green { background: var(--green-dim); color: var(--green); }
     .badge-red { background: var(--red-dim); color: var(--red); }
     .badge-amber { background: var(--amber-dim); color: var(--amber); }
@@ -220,43 +223,50 @@
     .badge-gray { background: var(--card2); color: var(--text-muted); }
 
     /* Stats */
-    .stats-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 20px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 24px; }
     .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
-    .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
-    .stat-value { font-family: 'DM Mono', monospace; font-size: 24px; font-weight: 500; }
+    .stat-label { font-size: var(--fs-sm); color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+    .stat-value { font-family: 'DM Mono', monospace; font-size: var(--fs-2xl); font-weight: 500; }
     .stat-value.green { color: var(--green); } .stat-value.red { color: var(--red); } .stat-value.accent { color: var(--accent); }
     .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
     .chart-card canvas { max-height: 240px; }
 
-    .deep-link-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; font-family: 'DM Mono', monospace; font-size: 11px; color: var(--accent); word-break: break-all; min-height: 56px; margin: 12px 0; }
+    .deep-link-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; font-family: 'DM Mono', monospace; font-size: var(--fs-sm); color: var(--accent); word-break: break-all; min-height: 56px; margin: 12px 0; }
 
     /* Modal */
     .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity .2s; }
     .modal-overlay.open { opacity: 1; pointer-events: all; }
     .modal { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 28px; width: 460px; max-width: 95vw; max-height: 90vh; overflow-y: auto; transform: translateY(8px); transition: transform .2s; }
     .modal-overlay.open .modal { transform: translateY(0); }
-    .modal-title { font-size: 16px; font-weight: 600; margin-bottom: 20px; }
-    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+    .modal-title { font-size: var(--fs-lg); font-weight: 600; margin-bottom: 24px; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 24px; }
 
     /* Toast */
     #toast-container { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 2000; }
     @media (max-width: 900px) { #toast-container { bottom: 64px; right: 12px; left: 12px; align-items: flex-end; } }
-    .toast { padding: 12px 18px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; animation: slideIn .2s ease; max-width: 300px; }
+    .toast { padding: 12px 18px; border-radius: var(--radius-sm); font-size: var(--fs-md); font-weight: 500; animation: slideIn .2s ease; max-width: 300px; }
     .toast.success { background: var(--green); color: #0D0F14; } .toast.error { background: var(--red); color: #0D0F14; } .toast.info { background: var(--accent); color: #0D0F14; }
     @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 
     /* Misc */
     .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
-    .empty-state p { font-size: 13px; }
-    .section-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 16px; }
-    .section-title { font-size: 15px; font-weight: 600; }
-    .text-muted { color: var(--text-muted); font-size: 12px; }
+    .empty-state p { font-size: var(--fs-md); }
+    .section-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; }
+    .section-title { font-size: var(--fs-lg); font-weight: 600; }
+    .text-muted { color: var(--text-muted); font-size: var(--fs-base); }
     .text-mono { font-family: 'DM Mono', monospace; }
     .mt-8 { margin-top: 8px; } .mt-12 { margin-top: 12px; } .mt-16 { margin-top: 16px; }
     .mb-12 { margin-bottom: 12px; }
+    .mt-4 { margin-top: 4px; } .mt-24 { margin-top: 24px; } .mb-4 { margin-bottom: 4px; }
+    .fs-sm { font-size: var(--fs-sm); } .fs-base { font-size: var(--fs-base); } .fs-md { font-size: var(--fs-md); }
+    .c-muted { color: var(--text-muted); } .c-dim { color: var(--text-dim); } .c-red { color: var(--red); } .c-amber { color: var(--amber); }
+    .flex-1 { flex: 1; } .w-auto { width: auto; } .uc { text-transform: uppercase; } .center { text-align: center; }
+    .d-table { display: table; } .ox-auto { overflow-x: auto; } .hstack { display: flex; gap: 8px; align-items: center; }
+    .eyebrow { font-size: var(--fs-sm); letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 8px; }
+    .sep-top { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
     .flex { display: flex; } .items-center { align-items: center; } .gap-8 { gap: 8px; }
     /* 4.12.2026: Motto nur, wo es neben Brand und Sync-Anzeige Platz hat; E-Mail steht im Tooltip von Abmelden */
-    .topbar-motto { position:absolute;left:50%;transform:translateX(-50%);font-size:13px;color:var(--text-muted);font-style:italic;letter-spacing:.3px;white-space:nowrap; }
+    .topbar-motto { position:absolute;left:50%;transform:translateX(-50%);font-size:var(--fs-md);color:var(--text-muted);font-style:italic;letter-spacing:.3px;white-space:nowrap; }
     @media (max-width: 1100px) { .topbar-motto { display:none; } }
     .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 
@@ -264,7 +274,7 @@
     @media (max-width: 600px) {
       .main-content { padding: 12px; }
       .grid-2, .grid-3 { grid-template-columns: 1fr; }
-      .tab-btn { padding: 10px 10px; font-size: 12px; }
+      .tab-btn { padding: 10px 10px; font-size: var(--fs-base); }
       .topbar { padding: 0 12px; height: 48px; }
       .topbar-motto { display: none; }
       .sync-txt { display: none; }
@@ -283,7 +293,7 @@
     .k-table td { vertical-align: top; }
     .k-table th:first-child, .k-table td:first-child { position: sticky; left: 0; background: var(--card); z-index: 1; }
     .k-table tr:hover td:first-child { background: var(--card2); }
-    .k-sub { display: block; font-size: 11px; color: var(--text-muted); }
+    .k-sub { display: block; font-size: var(--fs-sm); color: var(--text-muted); }
     .k-theme { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
     .k-unter td, .k-unter td strong { color: var(--text-muted); } .k-unter .ra-pill, .k-unter .badge { opacity: .55; }
     .k-table td:first-child { white-space: nowrap; }
@@ -295,7 +305,7 @@
     .k-more { display: inline-block; }
     .k-more summary { list-style: none; } .k-more summary::-webkit-details-marker { display: none; }
     .k-menu { display: inline-flex; gap: 4px; margin-left: 4px; }
-    .ra-pill { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 600; padding: 3px 8px; border-radius: 4px; white-space: nowrap; color: var(--text-muted); }
+    .ra-pill { font-family: 'DM Mono', monospace; font-size: var(--fs-md); font-weight: 600; padding: 3px 8px; border-radius: 4px; white-space: nowrap; color: var(--text-muted); }
     .ra-pill.ra-good { color: var(--green); background: var(--green-dim); }
     .ra-pill.ra-ok   { color: var(--amber); background: var(--amber-dim); }
     .ra-pill.ra-bad  { color: var(--red);   background: var(--red-dim); }
@@ -304,19 +314,19 @@
       .k-wrap { padding: 0; background: none; border: 0; overflow: visible; }
       .k-table thead { display: none; }
       .k-table, .k-table tbody { display: block; }
-      .k-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+      .k-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; }
       .k-table td { display: block; padding: 0; border: 0; position: static !important; background: none !important; }
-      .k-table td[data-label]::before { content: attr(data-label); display: block; font-size: 10px; letter-spacing: .5px; text-transform: uppercase; color: var(--text-muted); }
-      .k-table td:first-child { grid-column: 1 / -1; font-size: 15px; }
+      .k-table td[data-label]::before { content: attr(data-label); display: block; font-size: var(--fs-xs); letter-spacing: .5px; text-transform: uppercase; color: var(--text-muted); }
+      .k-table td:first-child { grid-column: 1 / -1; font-size: var(--fs-lg); }
       .k-table td:first-child::before { display: none; }
-      .k-table td.k-act { grid-column: 1 / -1; text-align: left; white-space: normal; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; box-shadow: none; }
+      .k-table td.k-act { grid-column: 1 / -1; text-align: left; white-space: normal; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; box-shadow: none; }
       .k-more[open] { display: inline-flex; align-items: center; }
       .k-table td.k-act .btn { min-height: 40px; }
     }
     /* Toast-Aktionen */
     .toast { display: flex; align-items: center; gap: 12px; }
     .toast-act { background: rgba(13,15,20,.15); border: 0; border-radius: 4px; padding: 3px 8px; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
-    .toast-x { background: none; border: 0; font-size: 16px; line-height: 1; color: inherit; cursor: pointer; margin-left: auto; padding: 0 2px; }
+    .toast-x { background: none; border: 0; font-size: var(--fs-lg); line-height: 1; color: inherit; cursor: pointer; margin-left: auto; padding: 0 2px; }
     /* Mobil: Verlaufsrand rechts zeigt, dass die Reiterleiste weitergeht */
     @media (max-width: 600px) {
       .tab-nav { padding: 0 8px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
@@ -332,25 +342,25 @@
     .pmk-price { display:block; }
     @media (max-width: 540px) {
       .pmk-price { display:none !important; }
-      .pos-bar-outer { margin:22px 0 32px; }
+      .pos-bar-outer { margin:24px 0 32px; }
     }
     /* Reiter Themes — Sub-Theme-Koerbe (Daten: themes/run.sh → Firestore users/{uid}/themes/latest) */
     .th-head { display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px; }
     .th-title { max-width:70ch;line-height:1.35; }
-    .th-sub { color:var(--text-muted);font-size:13px;margin-top:4px; }
+    .th-sub { color:var(--text-muted);font-size:var(--fs-md);margin-top:4px; }
     .th-kpis { display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px; }
     .th-kpis .stat-value { white-space:nowrap; }
     .th-grid { display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px; }
-    .th-ctl { display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px; }
+    .th-ctl { display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:12px; }
     .th-ctl select { width:auto; }
     .th-fig { position:relative;height:min(58vh,500px);min-height:320px; }
     .th-fig svg { position:absolute;inset:0;width:100%;height:100%; }
     .th-fig text { font:12px 'DM Sans',sans-serif;fill:var(--text);paint-order:stroke;stroke:var(--card);stroke-width:4px; }
     .th-fig text.ax { fill:var(--text-muted); }
-    .th-time { display:flex;gap:12px;align-items:center;margin-top:8px;font-size:12px;color:var(--text-muted); }
+    .th-time { display:flex;gap:12px;align-items:center;margin-top:8px;font-size:var(--fs-base);color:var(--text-muted); }
     .th-time input { flex:1;accent-color:var(--accent); }
     .th-time output { font-family:'DM Mono',monospace;color:var(--text);white-space:nowrap; }
-    .th-warn { font-size:12px;color:var(--amber);min-height:1.4em;margin-top:6px; }
+    .th-warn { font-size:var(--fs-base);color:var(--amber);min-height:1.4em;margin-top:8px; }
     .th-list { max-height:min(62vh,560px);overflow:auto; }
     /* 4.12.2026: Kopfzeile wie die übrigen Tabellen (globales th), nur dichter und rechtsbündig */
     .th-tbl th { text-align:right;padding:6px;position:sticky;top:0;background:var(--card); }
@@ -360,28 +370,28 @@
     .th-tbl tbody tr:hover { background:var(--card2); }
     .th-tbl tr.sel td { background:var(--accent-dim); }
     .th-tbl tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
-    .th-tbl .muted,.th-small { color:var(--text-muted);font-size:11px;display:block; }
+    .th-tbl .muted,.th-small { color:var(--text-muted);font-size:var(--fs-sm);display:block; }
     .th-pos { color:var(--green); } .th-neg { color:var(--red); }
     .th-det { display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:16px; }
-    .th-news { border-left:3px solid var(--amber);padding:6px 0 6px 12px;margin:10px 0;font-size:13px; }
+    .th-news { border-left:3px solid var(--amber);padding:6px 0 6px 12px;margin:12px 0;font-size:var(--fs-md); }
     .th-news a { color:var(--accent); }
-    .th-note { color:var(--text-muted);font-size:12px;margin-top:12px;line-height:1.5; }
+    .th-note { color:var(--text-muted);font-size:var(--fs-base);margin-top:12px;line-height:1.5; }
     @media (max-width: 900px) { .th-grid,.th-det { grid-template-columns:1fr; } .th-list { max-height:none; } }
     @media (prefers-reduced-motion: no-preference) { .th-fig circle { transition:cx .35s,cy .35s; } }
-    .th-hbox { font-size:13px;background:var(--card2);border-radius:var(--radius-sm);padding:8px 10px;margin:-4px 0 12px; }
+    .th-hbox { font-size:var(--fs-md);background:var(--card2);border-radius:var(--radius-sm);padding:8px 10px;margin:-4px 0 12px; }
     .th-tbl tr.th-dim td { opacity:.55; }
-    .th-hl { font-size:13px;padding:6px 0;border-bottom:1px solid var(--border); }
+    .th-hl { font-size:var(--fs-md);padding:6px 0;border-bottom:1px solid var(--border); }
     .th-hl a { color:var(--text);text-decoration:none; } .th-hl a:hover { color:var(--accent); }
     .th-admin summary { list-style:none; } .th-admin summary::-webkit-details-marker { display:none; }
     .th-admin summary::after { content:' ▸'; } .th-admin[open] summary::after { content:' ▾'; }
     .th-adm-theme { margin-bottom:12px; }
-    .th-adm-th { font-size:12px;font-weight:600;color:var(--text-dim);margin:8px 0 4px; }
-    .th-adm-sub { padding:8px 10px;background:var(--card2);border-radius:var(--radius-sm);margin-bottom:6px; }
-    .th-adm-name { font-size:13px;margin-bottom:6px; } .th-adm-name .muted { color:var(--text-muted);font-size:11px; }
-    .th-chips { display:flex;flex-wrap:wrap;gap:6px;align-items:center; }
-    .th-chips input { width:90px;padding:5px 8px;font-size:12px; }
-    .th-chip { display:inline-flex;align-items:center;gap:4px;font-family:'DM Mono',monospace;font-size:12px;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:2px 4px 2px 8px; }
-    .th-chip button { background:none;border:0;color:var(--text-muted);cursor:pointer;font-size:14px;line-height:1;padding:0 4px; }
+    .th-adm-th { font-size:var(--fs-base);font-weight:600;color:var(--text-dim);margin:8px 0 4px; }
+    .th-adm-sub { padding:8px 10px;background:var(--card2);border-radius:var(--radius-sm);margin-bottom:8px; }
+    .th-adm-name { font-size:var(--fs-md);margin-bottom:8px; } .th-adm-name .muted { color:var(--text-muted);font-size:var(--fs-sm); }
+    .th-chips { display:flex;flex-wrap:wrap;gap:8px;align-items:center; }
+    .th-chips input { width:90px;padding:5px 8px;font-size:var(--fs-base); }
+    .th-chip { display:inline-flex;align-items:center;gap:4px;font-family:'DM Mono',monospace;font-size:var(--fs-base);background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:2px 4px 2px 8px; }
+    .th-chip button { background:none;border:0;color:var(--text-muted);cursor:pointer;font-size:var(--fs-body);line-height:1;padding:0 4px; }
     .th-chip button:hover { color:var(--red); }
     @media (max-width: 600px) { .th-admin .grid-4 { grid-template-columns:1fr !important; } }
   </style>
@@ -391,13 +401,13 @@
 <!-- Login Overlay -->
 <div id="login-overlay" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:9999;align-items:center;justify-content:center">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:40px;width:100%;max-width:360px;text-align:center">
-    <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px">Trading Tool</div>
-    <div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:32px">Discipline isn't a talent. It's a daily decision.</div>
-    <button class="btn btn-primary w-full" id="btn-login" style="display:flex;align-items:center;justify-content:center;gap:10px">
+    <div style="font-family:'DM Mono',monospace;font-size:var(--fs-sm);color:var(--accent);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px">Trading Tool</div>
+    <div style="font-size:var(--fs-base);color:var(--text-muted);font-style:italic;margin-bottom:32px">Discipline isn't a talent. It's a daily decision.</div>
+    <button class="btn btn-primary w-full" id="btn-login" style="display:flex;align-items:center;justify-content:center;gap:12px">
       <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20H24v8h11.3C33.6 33.1 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34.1 6.5 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20c11 0 19.7-8 19.7-20 0-1.3-.1-2.7-.1-4z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 16 19 13 24 13c3 0 5.8 1.1 7.9 3l5.7-5.7C34.1 6.5 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-1.9 13.5-5l-6.2-5.2C29.5 35.6 26.9 36.5 24 36.5c-5.2 0-9.6-3.5-11.2-8.2l-6.5 5C9.5 39.9 16.3 44 24 44z"/><path fill="#1976D2" d="M43.6 20H24v8h11.3c-.9 2.4-2.5 4.4-4.6 5.8l6.2 5.2C40.8 35.6 44 30.3 44 24c0-1.3-.1-2.7-.4-4z"/></svg>
       Mit Google anmelden
     </button>
-    <div id="login-error" style="font-size:12px;color:var(--red);min-height:18px;margin-top:12px"></div>
+    <div id="login-error" style="font-size:var(--fs-base);color:var(--red);min-height:18px;margin-top:12px"></div>
   </div>
 </div>
 
@@ -443,10 +453,10 @@
   <div class="modal">
     <div class="modal-title" id="tv-title">Teilverkauf</div>
     <div class="field mb-12"><label>Stück</label>
-      <div style="display:flex;gap:6px"><input type="number" id="tv-shares" min="1" step="1" style="flex:1">
+      <div style="display:flex;gap:8px"><input class="flex-1" type="number" id="tv-shares" min="1" step="1">
         <button type="button" class="btn btn-ghost btn-sm" data-tv-frac="0.5">Hälfte</button>
         <button type="button" class="btn btn-ghost btn-sm" data-tv-frac="0.3334">Drittel</button></div>
-      <div id="tv-hint" style="font-size:11px;color:var(--text-muted);margin-top:4px"></div>
+      <div class="fs-sm c-muted mt-4" id="tv-hint"></div>
     </div>
     <div class="field mb-12"><label>Verkaufskurs (€)</label><input type="number" id="tv-kurs" step="0.01"></div>
     <div class="field mb-12"><label>Datum</label><input type="date" id="tv-datum"></div>
@@ -463,7 +473,7 @@
     <div class="field mb-12">
       <label>Tatsächlicher Kaufkurs (€)</label>
       <input type="number" id="ef-kurs" step="0.01">
-      <div id="ef-hint" style="font-size:11px;color:var(--text-muted);margin-top:4px"></div>
+      <div class="fs-sm c-muted mt-4" id="ef-hint"></div>
     </div>
     <div class="field mb-12"><label>Kaufdatum</label><input type="date" id="ef-datum"></div>
     <div class="modal-actions">
@@ -477,7 +487,7 @@
   <div class="modal">
     <div class="modal-title" id="cp-title">Position schließen</div>
     <div class="field mb-12"><label>Exit-Kurs (€)</label><input type="number" id="cp-kurs" step="0.01">
-      <div id="cp-preview" style="font-family:'DM Mono',monospace;font-size:13px;margin-top:6px;min-height:18px"></div></div>
+      <div id="cp-preview" style="font-family:'DM Mono',monospace;font-size:var(--fs-md);margin-top:8px;min-height:18px"></div></div>
     <div class="field mb-12"><label>Exit-Datum</label><input type="date" id="cp-datum"></div>
     <div class="field mb-12">
       <label>Exit-Grund</label>
@@ -503,9 +513,9 @@
       <label>Warum gepasst?</label>
       <textarea id="pg-grund" rows="3" placeholder="z.B. Setup nicht sauber, Markt schwach, zu spät, kein klarer Trigger..."></textarea>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
       <input type="checkbox" id="pg-fomo" style="width:auto;margin:0">
-      <label for="pg-fomo" style="text-transform:none;font-size:13px;cursor:pointer;color:var(--text-dim)">FOMO-Setup (hätte ich besser ignoriert)</label>
+      <label for="pg-fomo" style="text-transform:none;font-size:var(--fs-md);cursor:pointer;color:var(--text-dim)">FOMO-Setup (hätte ich besser ignoriert)</label>
     </div>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="btn-pass-cancel">Abbrechen</button>
@@ -908,7 +918,7 @@ function initCalc() {
         <div class="card calc-section">
           <div class="card-title">Basis</div>
           <div class="calc-basis">
-            <div class="field"><label>Ticker</label><input type="text" id="c-ticker" placeholder="AAPL" style="text-transform:uppercase"></div>
+            <div class="field"><label>Ticker</label><input class="uc" type="text" id="c-ticker" placeholder="AAPL"></div>
             <div class="calc-seg-wrap"><label class="calc-mini-label">Entry-Methode</label>
               <span class="seg" id="c-mode-seg"><button type="button" data-mode="tages">Tages-Trigger</button><button type="button" data-mode="10min">1. 10-Min-Bar</button></span>
             </div>
@@ -934,7 +944,7 @@ function initCalc() {
             <div class="field"><label>Tief 1. Bar</label><input type="number" id="q-l" step="0.01" inputmode="decimal"></div>
             <div class="field"><label>Schluss 1. Bar</label><input type="number" id="q-c" step="0.01" inputmode="decimal"></div>
           </div>
-          <div id="q-status" class="text-muted" style="font-size:12px;margin-top:10px">Hoch und Tief eintragen → Entry = über dem Bar-Hoch (+0,05 %, mind. Vortageshoch), Stopp = Bar-Tief −0,25 %. Noch keine Regel, Vorwärtstest.</div>
+          <div id="q-status" class="text-muted" style="font-size:var(--fs-base);margin-top:12px">Hoch und Tief eintragen → Entry = über dem Bar-Hoch (+0,05 %, mind. Vortageshoch), Stopp = Bar-Tief −0,25 %. Noch keine Regel, Vorwärtstest.</div>
         </div>
 
         <div class="card calc-section">
@@ -971,21 +981,21 @@ function initCalc() {
                 <span>${c}</span>
               </label>`).join('')}
           </div>
-          <div id="edge-recommendation" style="display:none;padding:10px 12px;border-radius:var(--radius-sm);margin-bottom:12px;font-size:13px;line-height:1.4"></div>
+          <div id="edge-recommendation" style="display:none;padding:10px 12px;border-radius:var(--radius-sm);margin-bottom:12px;font-size:var(--fs-md);line-height:1.4"></div>
           <div class="flex items-center gap-8">
             <span class="text-muted">Edge Count: <strong id="edge-display">0</strong> / 7</span>
-            <span class="text-muted" style="font-size:12px">Aktie <strong id="edge-split-stock">0</strong>/4 · Tape <strong id="edge-split-market">0</strong>/3</span>
+            <span class="text-muted" style="font-size:var(--fs-base)">Aktie <strong id="edge-split-stock">0</strong>/4 · Tape <strong id="edge-split-market">0</strong>/3</span>
             <span class="text-muted" style="margin-left:16px">Multiplikator:</span>
-            <select id="c-edge-multi" style="width:auto">
+            <select class="w-auto" id="c-edge-multi">
               <option value="0.5">50% (Pilot)</option>
               <option value="1" selected>100% (Standard)</option>
               <option value="1.25">125% (Conviction — Begründung nötig)</option>
             </select>
           </div>
-          <div id="multi-grund-wrap" style="display:none;margin-top:10px">
+          <div id="multi-grund-wrap" style="display:none;margin-top:12px">
             <input type="text" id="c-multi-grund" class="w-full"
               placeholder="Warum überwiegt die Überzeugung hier den Standard?">
-            <div class="text-muted" style="font-size:11px;margin-top:4px">
+            <div class="text-muted" style="font-size:var(--fs-sm);margin-top:4px">
               125 % folgt nicht mehr aus dem Edge-Count. Wer aufstockt, notiert den Grund
               <strong>vorher</strong> — sonst gilt der Standard.
             </div>
@@ -1062,15 +1072,15 @@ function initCalc() {
         <div class="result-row"><span class="result-label">Stück</span><span class="result-value big" id="r-shares">—</span></div>
         <div class="result-row"><span class="result-label">Positionsgröße</span><span class="result-value" id="r-possize">—</span></div>
         <div class="result-row"><span class="result-label">Risiko (€)</span><span class="result-value" id="r-riskeur">—</span></div>
-        <div id="r-cap" style="display:none;padding:8px 10px;border-radius:var(--radius-sm);background:var(--amber-dim);color:var(--amber);font-size:12px;margin:6px 0"></div>
+        <div id="r-cap" style="display:none;padding:8px 10px;border-radius:var(--radius-sm);background:var(--amber-dim);color:var(--amber);font-size:var(--fs-base);margin:8px 0"></div>
         <div class="result-row"><span class="result-label">1R Ziel</span><span class="result-value green" id="r-1r">—</span></div>
         <div class="result-row"><span class="result-label">2R Ziel</span><span class="result-value green" id="r-2r">—</span></div>
         <div class="result-row"><span class="result-label">3R Ziel</span><span class="result-value green" id="r-3r">—</span></div>
         <hr class="divider">
         <div class="card-title">Checks</div>
         <div class="checks-list" id="checks-list"></div>
-        <div id="r-risk-atr" style="margin:8px 0 4px;text-align:center;font-family:'DM Mono',monospace;font-size:13px;color:var(--text-muted)"></div>
-        <div id="calc-edit-hint" style="display:none;padding:8px 10px;border-radius:var(--radius-sm);background:var(--accent-dim);color:var(--accent);font-size:12px;margin-bottom:8px"></div>
+        <div id="r-risk-atr" style="margin:8px 0 4px;text-align:center;font-family:'DM Mono',monospace;font-size:var(--fs-md);color:var(--text-muted)"></div>
+        <div id="calc-edit-hint" style="display:none;padding:8px 10px;border-radius:var(--radius-sm);background:var(--accent-dim);color:var(--accent);font-size:var(--fs-base);margin-bottom:8px"></div>
         <!-- Knopf-Hierarchie (4.12.2026): Kandidat speichern primaer, Order an TWS eigener Block,
              Direkt-als-Position und Pass als Textlinks -->
         <div class="calc-actions">
@@ -1086,9 +1096,9 @@ function initCalc() {
             <button type="button" class="btn btn-ghost btn-sm" data-start-et="09:40" title="Open + 10 Min">+10′</button>
             <button type="button" class="btn btn-ghost btn-sm" data-start-et="10:00" title="Open + 30 Min">+30′</button>
           </div>
-          <div id="c-start-hint" class="text-muted" style="font-size:11px">Open 09:30 ET · ohne Startzeit ist der Kauf ab Börseneröffnung aktiv</div>
+          <div id="c-start-hint" class="text-muted fs-sm">Open 09:30 ET · ohne Startzeit ist der Kauf ab Börseneröffnung aktiv</div>
           <button class="btn btn-success w-full" id="btn-tws" disabled>An TWS senden (nicht übermittelt)</button>
-          <div id="tws-status" class="text-muted" style="font-size:11px;text-align:center">Brücke wird geprüft…</div>
+          <div id="tws-status" class="text-muted" style="font-size:var(--fs-sm);text-align:center">Brücke wird geprüft…</div>
         </div>
         <div class="calc-links" id="calc-trade-row">
           <button class="link-btn" id="btn-trade" title="Ohne Umweg über die Kandidaten als offene Position speichern">Direkt als Position erfassen</button>
@@ -1232,8 +1242,8 @@ function updateEdgeRecommendation(n) {
   el.style.display  = 'block';
   el.style.background = bg;
   el.innerHTML = `<span style="font-weight:600;color:${color}">${title}</span>`
-    + `<span style="color:var(--text-dim);margin-left:8px;font-size:12px">${text}</span>`
-    + `<div style="color:var(--text-muted);font-size:11px;margin-top:6px;line-height:1.35">`
+    + `<span style="color:var(--text-dim);margin-left:8px;font-size:var(--fs-base)">${text}</span>`
+    + `<div style="color:var(--text-muted);font-size:var(--fs-sm);margin-top:8px;line-height:1.35">`
     + `Der Edge-Count ist eine Schwelle, kein Ranking — er sortiert zwei zulässige Setups nicht. `
     + `Drei der sieben Kriterien messen das Tape. <span style="opacity:.7">(Befund 21.8.2026)</span></div>`;
 }
@@ -1274,7 +1284,7 @@ function applyQuick() {
   const st = document.getElementById('q-status');
   if (!(h > 0 && l > 0 && h > l)) {
     calcState.quick = null;
-    if (st) st.innerHTML = h && l && h <= l ? '<span style="color:var(--red)">Hoch muss über dem Tief liegen</span>' : st.innerHTML;
+    if (st) st.innerHTML = h && l && h <= l ? '<span class="c-red">Hoch muss über dem Tief liegen</span>' : st.innerHTML;
     if (trig > 0 && !(h || l)) { document.getElementById('c-entry').value = trig; recalc(); }
     return;
   }
@@ -1288,7 +1298,7 @@ function applyQuick() {
   if (st) {
     const posTxt = pos == null ? 'Schluss fehlt' :
       pos >= 0.5 ? `<span style="color:var(--green)">Schluss in der oberen Hälfte (${fmt(pos*100,0)} %) ✓</span>`
-                 : `<span style="color:var(--red)">Schluss in der unteren Hälfte (${fmt(pos*100,0)} %) → laut Test kein Trade</span>`;
+                 : `<span class="c-red">Schluss in der unteren Hälfte (${fmt(pos*100,0)} %) → laut Test kein Trade</span>`;
     st.innerHTML = `${posTxt} · Entry ${fmt(entry)}${trig > h * 1.0005 ? ' (Vortageshoch liegt höher)' : ''} · Stopp ${fmt(l * 0.9975)}`;
   }
   recalc();
@@ -1304,8 +1314,8 @@ async function checkBridge() {
     calcState.bridgeMode = j.tws === false ? null : j.mode;
     const col = j.mode === 'LIVE' ? 'var(--red)' : 'var(--green)';
     el.innerHTML = j.tws === false
-      ? `<span style="color:var(--amber)">Brücke läuft, TWS nicht erreichbar</span>`
-      : `Brücke bereit · <strong style="color:${col};font-size:13px;letter-spacing:1px">${j.mode}</strong>`;
+      ? `<span class="c-amber">Brücke läuft, TWS nicht erreichbar</span>`
+      : `Brücke bereit · <strong style="color:${col};font-size:var(--fs-md);letter-spacing:1px">${j.mode}</strong>`;
   } catch {
     calcState.bridgeMode = null;
     el.textContent = 'Brücke nicht erreichbar (Autostart? ibkr_bridge/start.sh)';
@@ -1521,7 +1531,7 @@ function recalc() {
     if (riskAtr > 0) {
       const raColor = riskAtr >= 2 ? 'var(--green)' : riskAtr >= 1 ? 'var(--amber)' : 'var(--red)';
       const raLabel = riskAtr >= 3 ? 'sehr gut' : riskAtr >= 2 ? 'gut' : riskAtr >= 1 ? 'grenzwertig' : 'kein Trade';
-      raEl.innerHTML = `Risk/ATR: <span style="color:${raColor};font-weight:600">${fmt(riskAtr,2)}</span> <span style="color:${raColor};font-size:11px">(${raLabel})</span>`;
+      raEl.innerHTML = `Risk/ATR: <span style="color:${raColor};font-weight:600">${fmt(riskAtr,2)}</span> <span style="color:${raColor};font-size:var(--fs-sm)">(${raLabel})</span>`;
     } else {
       raEl.textContent = atr > 0 ? 'Risk/ATR: — (Stopp fehlt)' : 'ATR% eingeben für Risk/ATR';
     }
@@ -1831,7 +1841,7 @@ function renderKandidaten() {
                 <details class="k-more"><summary class="btn btn-ghost btn-sm" title="Weitere Aktionen">⋯</summary>
                   <span class="k-menu">
                     <button class="btn btn-ghost btn-sm btn-k-pass" data-id="${k.id}">Pass</button>
-                    <button class="btn btn-ghost btn-sm btn-k-del" data-id="${k.id}" style="color:var(--red)">Löschen</button>
+                    <button class="btn btn-ghost btn-sm btn-k-del c-red" data-id="${k.id}">Löschen</button>
                   </span></details>
               </td>
             </tr>`;
@@ -2179,7 +2189,7 @@ function renderPositions() {
         const col = abs >= 0 ? 'var(--green)' : 'var(--red)';
         el.innerHTML = `<span style="color:${col}">${abs >= 0 ? '+' : ''}${fmt(abs)} €`
           + (r != null ? ` · ${r >= 0 ? '+' : ''}${fmt(r, 2)}R` : '') + `</span>`
-          + (ht != null ? ` <span style="color:var(--text-muted)">· ${ht} HT</span>` : '');
+          + (ht != null ? ` <span class="c-muted">· ${ht} HT</span>` : '');
       };
       document.getElementById('cp-kurs').oninput  = vorschau;
       document.getElementById('cp-datum').oninput = vorschau;
@@ -2326,7 +2336,7 @@ function updateKursDisplay(pos, kurs) {
   // Cursor label: above bar, same edge-aware clamping
   const crsTransform = clampedPct < 8 ? 'translateX(0)' : clampedPct > 92 ? 'translateX(-100%)' : 'translateX(-50%)';
 
-  const markerBaseStyle = 'position:absolute;font-size:9px;font-family:\'DM Mono\',monospace;color:var(--text-muted);white-space:nowrap;line-height:1.3';
+  const markerBaseStyle = 'position:absolute;font-size:var(--fs-xs);font-family:\'DM Mono\',monospace;color:var(--text-muted);white-space:nowrap;line-height:1.3';
 
   document.getElementById(`pos-bar-inner-${pos.id}`).innerHTML = `
     <div class="pos-bar-fill" style="width:${clampedPct}%;background:${fillColor}"></div>
@@ -2339,7 +2349,7 @@ function updateKursDisplay(pos, kurs) {
         </div>`;
     }).join('')}
     <div class="pos-bar-cursor" style="left:${clampedPct}%;background:${fillColor}">
-      <div style="position:absolute;bottom:calc(100% + 8px);left:0;transform:${crsTransform};font-size:10px;font-family:'DM Mono',monospace;font-weight:600;white-space:nowrap;color:${fillColor}">
+      <div style="position:absolute;bottom:calc(100% + 8px);left:0;transform:${crsTransform};font-size:var(--fs-xs);font-family:'DM Mono',monospace;font-weight:600;white-space:nowrap;color:${fillColor}">
         ${fmt(kurs)} €
       </div>
     </div>
@@ -2459,7 +2469,7 @@ function renderJournalTrades() {
             <td class="mono">${fmt(t.entry)} €</td>
             <td class="mono">${fmt(t.exit_kurs)} €</td>
             <td class="mono">${t.aktien}</td>
-            <td class="mono">${t.risk_eur ? fmt(t.risk_eur)+' €' : '—'} <span style="color:var(--text-muted);font-size:11px">${t.entry && t.stopp_hard ? '('+fmt((t.entry-t.stopp_hard)/t.entry*100,2)+'%)' : ''}</span></td>
+            <td class="mono">${t.risk_eur ? fmt(t.risk_eur)+' €' : '—'} <span class="fs-sm c-muted">${t.entry && t.stopp_hard ? '('+fmt((t.entry-t.stopp_hard)/t.entry*100,2)+'%)' : ''}</span></td>
             <td class="mono" style="color:${(t.pnl_abs||0)>=0?'var(--green)':'var(--red)'}">
               ${(t.pnl_abs||0)>=0?'+':''}${fmt(t.pnl_abs)} €</td>
             <td><span class="badge ${(t.pnl_r||0)>=0?'badge-green':'badge-red'}">
@@ -2473,7 +2483,7 @@ function renderJournalTrades() {
         </tbody>
       </table>
     </div>
-    ${trades.length > JOURNAL_LIMIT ? `<div style="text-align:center;margin-top:12px"><button class="btn btn-ghost btn-sm" id="btn-journal-all">${journalShowAll ? `Nur die ersten ${JOURNAL_LIMIT} zeigen` : `Alle ${trades.length} Trades anzeigen`}</button></div>` : ''}
+    ${trades.length > JOURNAL_LIMIT ? `<div class="center mt-12"><button class="btn btn-ghost btn-sm" id="btn-journal-all">${journalShowAll ? `Nur die ersten ${JOURNAL_LIMIT} zeigen` : `Alle ${trades.length} Trades anzeigen`}</button></div>` : ''}
     <details class="wartung"><summary>Wartung</summary>
       <div class="wartung-body"><button class="btn btn-ghost btn-sm" id="btn-recalc-pnl">P&L R neu berechnen</button>
       <span>Rechnet P&L € und R aller Trades aus Entry, Exit-Kurs und Hard-Stopp neu. Nur nötig nach einer Korrektur dieser Felder.</span></div>
@@ -2551,7 +2561,7 @@ function renderJournalPasses() {
 
   container.innerHTML = `
     <div class="section-header mb-12">
-      <span class="text-muted">${passes.length} Einträge${nFaellig ? ` · <span style="color:var(--amber)">${nFaellig} Follow-up${nFaellig > 1 ? 's' : ''} fällig</span>` : ''}</span>
+      <span class="text-muted">${passes.length} Einträge${nFaellig ? ` · <span class="c-amber">${nFaellig} Follow-up${nFaellig > 1 ? 's' : ''} fällig</span>` : ''}</span>
       <button class="btn btn-ghost btn-sm" id="btn-export-passes">CSV Export</button>
     </div>
     <div class="card journal-table-wrap">
@@ -2568,14 +2578,14 @@ function renderJournalPasses() {
             <td>${p.fomo ? '<span class="badge badge-amber">FOMO</span>' : '<span class="badge badge-gray">Nein</span>'}</td>
             <td><input type="text" class="pass-field" data-id="${p.id}" data-field="grund"
               value="${(p.grund||'').replace(/"/g,'&quot;')}" placeholder="Warum gepasst?"
-              style="font-size:11px;padding:4px 7px;min-width:160px"></td>
+              style="font-size:var(--fs-sm);padding:4px 7px;min-width:160px"></td>
             <td><input type="text" class="pass-field" data-id="${p.id}" data-field="followup_5t"
-              value="${escAttr(p.followup_5t)}" placeholder="Was passierte..." style="font-size:11px;padding:4px 7px;min-width:120px">
-              ${faellig(p, 5, 'followup_5t') ? '<span class="badge badge-amber" style="display:table;margin-top:4px">+5T fällig</span>' : ''}</td>
+              value="${escAttr(p.followup_5t)}" placeholder="Was passierte..." style="font-size:var(--fs-sm);padding:4px 7px;min-width:120px">
+              ${faellig(p, 5, 'followup_5t') ? '<span class="badge badge-amber d-table mt-4">+5T fällig</span>' : ''}</td>
             <td><input type="text" class="pass-field" data-id="${p.id}" data-field="followup_10t"
-              value="${escAttr(p.followup_10t)}" placeholder="Was passierte..." style="font-size:11px;padding:4px 7px;min-width:120px">
-              ${faellig(p, 10, 'followup_10t') ? '<span class="badge badge-amber" style="display:table;margin-top:4px">+10T fällig</span>' : ''}</td>
-            <td><select class="pass-decision" data-id="${p.id}" style="font-size:11px;padding:4px 7px">
+              value="${escAttr(p.followup_10t)}" placeholder="Was passierte..." style="font-size:var(--fs-sm);padding:4px 7px;min-width:120px">
+              ${faellig(p, 10, 'followup_10t') ? '<span class="badge badge-amber d-table mt-4">+10T fällig</span>' : ''}</td>
+            <td><select class="pass-decision" data-id="${p.id}" style="font-size:var(--fs-sm);padding:4px 7px">
               <option value="">—</option>
               <option value="Ja"  ${p.entscheidung_richtig==='Ja'  ?'selected':''}>Ja</option>
               <option value="Nein"${p.entscheidung_richtig==='Nein'?'selected':''}>Nein</option>
@@ -2648,18 +2658,18 @@ function initStats() {
       <div class="card"><div class="card-title">Analyse nach Grad</div><div id="setup-analysis"></div></div>
     </div>
 
-    <div class="chart-card"><div class="card-title" style="margin-bottom:4px">R-Verteilung &nbsp;·&nbsp; Form des Edges</div>
-      <div class="text-muted" style="font-size:11px;margin-bottom:12px">Wie viele Trades landen in welcher Ergebnis-Klasse — zeigt, ob die Verluste sauber bei −1R sitzen und ob genug große Gewinner die Rechnung tragen</div>
-      <canvas id="chart-r-dist"></canvas><div id="r-dist-note" class="text-muted" style="font-size:11px;margin-top:10px"></div></div>
+    <div class="chart-card"><div class="card-title mb-4">R-Verteilung &nbsp;·&nbsp; Form des Edges</div>
+      <div class="text-muted fs-sm mb-12">Wie viele Trades landen in welcher Ergebnis-Klasse — zeigt, ob die Verluste sauber bei −1R sitzen und ob genug große Gewinner die Rechnung tragen</div>
+      <canvas id="chart-r-dist"></canvas><div id="r-dist-note" class="text-muted fs-sm mt-12"></div></div>
 
     <hr class="divider" style="margin:24px 0">
     <div class="section-header"><span class="section-title">Monats-Review (Jeff Sun)</span></div>
-    <div class="chart-card"><div class="card-title" style="margin-bottom:4px">Aktivität pro Monat &nbsp;·&nbsp; nach Kaufdatum</div>
-      <div class="text-muted" style="font-size:11px;margin-bottom:12px">Wie oft wurde abgedrückt — gestapelt nach Ausgang</div>
+    <div class="chart-card"><div class="card-title mb-4">Aktivität pro Monat &nbsp;·&nbsp; nach Kaufdatum</div>
+      <div class="text-muted fs-sm mb-12">Wie oft wurde abgedrückt — gestapelt nach Ausgang</div>
       <canvas id="chart-monthly-count"></canvas></div>
-    <div class="chart-card"><div class="card-title" style="margin-bottom:4px">Ergebnis pro Monat &nbsp;·&nbsp; nach Kaufdatum</div>
-      <div class="text-muted" style="font-size:11px;margin-bottom:12px">Summe der gewonnenen R über null, Summe der verlorenen R darunter — gleiche Monatsachse wie oben</div>
-      <canvas id="chart-monthly-r"></canvas><div id="monthly-r-note" class="text-muted" style="font-size:11px;margin-top:10px"></div></div>
+    <div class="chart-card"><div class="card-title mb-4">Ergebnis pro Monat &nbsp;·&nbsp; nach Kaufdatum</div>
+      <div class="text-muted fs-sm mb-12">Summe der gewonnenen R über null, Summe der verlorenen R darunter — gleiche Monatsachse wie oben</div>
+      <canvas id="chart-monthly-r"></canvas><div id="monthly-r-note" class="text-muted fs-sm mt-12"></div></div>
     <div class="card journal-table-wrap mt-16"><div class="card-title">Monatsverlauf</div><div id="monthly-table"></div></div>
     <div class="card mt-16"><div class="card-title">Hyper-Active-Windows &nbsp;·&nbsp; ≥3 Entries in ≤3 Tagen</div><div id="hyper-windows"></div></div>
     </div>`;
@@ -2733,7 +2743,7 @@ function renderStats() {
       : a5<-0.3||w5<0.35 ? ['0,25%','var(--red)','Schwache Serie — Risiko reduzieren']
       : ['0,50%','var(--amber)','Neutral — Standard beibehalten'];
     rRec.innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
-      <span style="font-family:'DM Mono',monospace;font-size:24px;color:${col}">${rec}</span>
+      <span style="font-family:'DM Mono',monospace;font-size:var(--fs-2xl);color:${col}">${rec}</span>
       <span class="text-muted">${exp}</span></div>
       <div class="text-muted">Letzte ${last5.length}: Ø ${a5>=0?'+':''}${fmt(a5,2)}R · ${(w5*100).toFixed(0)}% Win</div>`;
   } else { rRec.innerHTML = '<p class="text-muted">Mind. 3 Trades nötig</p>'; }
@@ -2747,11 +2757,11 @@ function renderStats() {
       const avg = rs.reduce((s,r)=>s+r,0)/rs.length;
       const wr  = rs.filter(r=>r>0).length/rs.length;
       return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)">
-        <div style="display:flex;gap:10px;align-items:center">
+        <div style="display:flex;gap:12px;align-items:center">
           <span class="badge badge-gray">${g}</span>
           <span class="text-muted">${rs.length} Trades · ${(wr*100).toFixed(0)}% Win</span>
         </div>
-        <span style="font-family:'DM Mono',monospace;font-size:13px;color:${avg>=0?'var(--green)':'var(--red)'}">
+        <span style="font-family:'DM Mono',monospace;font-size:var(--fs-md);color:${avg>=0?'var(--green)':'var(--red)'}">
           ${avg>=0?'+':''}${fmt(avg,2)}R</span>
       </div>`;
     }).join('') || '<p class="text-muted">Noch keine Daten</p>';
@@ -2770,18 +2780,18 @@ function renderStats() {
     const avg = a => a.length ? a.reduce((s,t)=>s+(t.pnl_r||0),0)/a.length : null;
     const zeile = (label, arr) => {
       const a = avg(arr); if (a === null) return '';
-      return `<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px">
+      return `<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:var(--fs-base)">
         <span class="text-muted">${label} · ${arr.length}</span>
         <span style="font-family:'DM Mono',monospace;color:${a>=0?'var(--green)':'var(--red)'}">${a>=0?'+':''}${fmt(a,2)}R</span></div>`;
     };
-    cvd = `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px">
-      <div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px">
+    cvd = `<div class="sep-top">
+      <div class="eyebrow">
         Claude vs. du · Übereinstimmung ${(gleich.length/paar.length*100).toFixed(0)} % (${gleich.length}/${paar.length})</div>
       ${zeile('einig', gleich)}${zeile('du besser bewertet', hoeher)}${zeile('du schlechter bewertet', tiefer)}
-      ${paar.length < 15 ? '<div style="font-size:11px;color:var(--text-dim);margin-top:6px">⚠️ unter 15 Paaren ist das Anschauung, keine Statistik</div>' : ''}
+      ${paar.length < 15 ? '<div class="fs-sm c-dim mt-8">⚠️ unter 15 Paaren ist das Anschauung, keine Statistik</div>' : ''}
     </div>`;
   } else {
-    cvd = `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;font-size:12px" class="text-muted">
+    cvd = `<div class="text-muted sep-top fs-base">
       Claude vs. du — noch kein Trade mit beiden Bewertungen</div>`;
   }
 
@@ -2795,21 +2805,21 @@ function renderStats() {
       const aJa = m(ja), aNein = m(nein);
       const fmt = v => v === null ? '<span class="text-muted">—</span>'
         : `<span style="font-family:'DM Mono',monospace;color:${v>=0?'var(--green)':'var(--red)'}">${v>=0?'+':''}${v.toFixed(2).replace('.', ',')}R</span>`;
-      return `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:12px">
-        <span class="text-muted" style="flex:1">${i+1}. ${name}</span>
+      return `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:var(--fs-base)">
+        <span class="text-muted flex-1">${i+1}. ${name}</span>
         <span style="width:78px;text-align:right">${fmt(aJa)} <span class="text-muted">(${ja.length})</span></span>
         <span style="width:78px;text-align:right">${fmt(aNein)} <span class="text-muted">(${nein.length})</span></span>
       </div>`;
     }).join('');
-    ee = `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px">
-      <div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px">
+    ee = `<div class="sep-top">
+      <div class="eyebrow">
         Ø R je Edge · erfüllt / nicht erfüllt · N=${mitEdges.length}</div>${ee}
-      ${mitEdges.length < 20 ? '<div style="font-size:11px;color:var(--text-dim);margin-top:6px">⚠️ unter 20 Trades ist das eine Rückschau-Checkliste, keine Signifikanz</div>' : ''}
+      ${mitEdges.length < 20 ? '<div class="fs-sm c-dim mt-8">⚠️ unter 20 Trades ist das eine Rückschau-Checkliste, keine Signifikanz</div>' : ''}
     </div>`;
   } else {
-    ee = `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;font-size:12px" class="text-muted">
+    ee = `<div class="text-muted sep-top fs-base">
       Je Edge — noch kein geschlossener Trade mit gespeicherter Edge-Auswahl.<br>
-      <span style="font-size:11px">Die Einzel-Edges gibt es am Kandidaten seit 14.8.2026, sie gingen bis 23.8.2026 beim Übergang in die Position verloren.</span></div>`;
+      <span class="fs-sm">Die Einzel-Edges gibt es am Kandidaten seit 14.8.2026, sie gingen bis 23.8.2026 beim Übergang in die Position verloren.</span></div>`;
   }
   document.getElementById('setup-analysis').innerHTML += cvd + ee;
 
@@ -2979,7 +2989,7 @@ function renderRDistribution(trades) {
     const overrun  = rs.filter(r => r <= -1.5).length;
     note.innerHTML = `${rs.length} Trades · <strong>${stopBand}</strong> im Stopp-Band (−1,5 bis −0,5R) = ${(stopBand/rs.length*100).toFixed(0)} % `
       + `· <strong>${big}</strong> über +2R = ${(big/rs.length*100).toFixed(0)} %`
-      + (overrun ? ` · <span style="color:var(--red)">${overrun} Stop-Overrun (≤ −1,5R)</span>` : '');
+      + (overrun ? ` · <span class="c-red">${overrun} Stop-Overrun (≤ −1,5R)</span>` : '');
   }
 }
 
@@ -3020,7 +3030,7 @@ function renderMonthlyReview(trades) {
     if (Math.abs(cur - prev) < eps) return '';
     const up = cur > prev;
     const good = betterHigher ? up : !up;
-    return `<span style="color:${good?'var(--green)':'var(--red)'};font-size:11px;margin-left:4px">${up?'▲':'▼'}</span>`;
+    return `<span style="color:${good?'var(--green)':'var(--red)'};font-size:var(--fs-sm);margin-left:4px">${up?'▲':'▼'}</span>`;
   };
   const pfTxt = v => v === Infinity ? '∞' : fmt(v, 2);
 
@@ -3036,7 +3046,7 @@ function renderMonthlyReview(trades) {
       <td class="mono" style="color:${pfCol};font-weight:600">${pfTxt(s.pf)}${arrow(s.pf, p?p.pf:null, true)}</td>
       <td class="mono">${s.avgLoss ? fmt(s.avgLoss,2)+'R' : '—'}${arrow(s.avgLoss, p?p.avgLoss:null, false)}</td>
       <td class="mono" style="color:${worstBad?'var(--red)':'var(--text-dim)'}">
-        ${fmt(worstR,2)}R <span style="color:var(--text-muted);font-size:11px">(${s.worst.ticker} · ${fmt(s.worst.pnl_abs)}€)</span>${arrow(worstR, p?(p.worst.pnl_r||0):null, false)}</td>
+        ${fmt(worstR,2)}R <span class="fs-sm c-muted">(${s.worst.ticker} · ${fmt(s.worst.pnl_abs)}€)</span>${arrow(worstR, p?(p.worst.pnl_r||0):null, false)}</td>
       <td><span class="badge ${s.streak>=4?'badge-red':s.streak>=2?'badge-amber':'badge-gray'}">${s.streak}</span></td>
     </tr>`;
   }).join('');
@@ -3048,7 +3058,7 @@ function renderMonthlyReview(trades) {
     </tr></thead>
     <tbody>${rows}</tbody>
   </table>
-  <p class="text-muted" style="margin-top:10px">
+  <p class="text-muted" style="margin-top:12px">
     Gruppierung nach <strong>Kaufdatum</strong> · PF = Σ Gewinn-R / |Σ Verlust-R| (≥1 profitabel) · rote Max-R-Verluste = &lt;-1R (mehr verloren als geplant) · Pfeil = Trend vs. Vormonat
   </p>`;
 }
@@ -3085,17 +3095,17 @@ function renderHyperWindows(trades) {
     const tickers  = c.map(t => t.ticker).join(', ');
     const badRate  = losers / c.length >= 0.6;
     return `<div style="padding:12px 0;border-bottom:1px solid var(--border)">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
         <strong class="text-mono">${fmtDate(c[0].kaufdatum)}–${fmtDate(c[c.length-1].kaufdatum)}</strong>
         <span class="badge badge-gray">${c.length} Entries</span>
         <span class="badge ${badRate?'badge-red':'badge-gray'}">${losers}/${c.length} Verlust</span>
-        <span class="mono" style="color:${sumR>=0?'var(--green)':'var(--red)'};font-size:12px">${sumR>=0?'+':''}${fmt(sumR,2)}R gesamt</span>
+        <span class="mono" style="color:${sumR>=0?'var(--green)':'var(--red)'};font-size:var(--fs-base)">${sumR>=0?'+':''}${fmt(sumR,2)}R gesamt</span>
       </div>
-      <div class="text-muted" style="margin-bottom:6px">${tickers}</div>
+      <div class="text-muted" style="margin-bottom:8px">${tickers}</div>
       <input type="text" class="hyper-note" data-key="${key}"
         value="${(reviewNotes[key]||'').replace(/"/g,'&quot;')}"
         placeholder="QQQ/SPY-Spot vs 10/20-MA + 10d-Breite am Entry-Tag…"
-        style="font-size:12px;padding:6px 9px">
+        style="font-size:var(--fs-base);padding:6px 9px">
     </div>`;
   }).join('');
 
@@ -3182,8 +3192,8 @@ function renderThemesPayload(P) {
       <div class="card">
         <div class="th-ctl">
           <span class="th-seg"><button data-lv="sub">Sub-Themes</button><button data-lv="theme">Themes</button></span>
-          <label class="th-small" style="display:flex;gap:6px;align-items:center">x <select id="th-ax">${Object.entries(TH_AX).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-          <label class="th-small" style="display:flex;gap:6px;align-items:center">y <select id="th-ay">${Object.entries(TH_AX).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <label class="th-small hstack">x <select id="th-ax">${Object.entries(TH_AX).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <label class="th-small hstack">y <select id="th-ay">${Object.entries(TH_AX).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
         </div>
         <div class="th-fig"><svg id="th-sc" role="img" aria-label="Streudiagramm der Körbe"></svg></div>
         <div class="th-time"><label for="th-tm">Woche</label><input id="th-tm" type="range" min="0" max="${P.dates.length - 1}" step="1" value="${TH.t}"><output id="th-tmo"></output></div>
@@ -3194,8 +3204,8 @@ function renderThemesPayload(P) {
       </div>
     </div>
     <div class="th-det"><div class="card" id="th-dm"></div><div class="card" id="th-dn"></div></div>
-    <div class="card" style="margin-top:16px" id="th-sig"></div>
-    <details class="card th-admin" style="margin-top:16px"><summary class="card-title" style="margin:0;cursor:pointer">Körbe, Regeln und News pflegen</summary><div id="th-adm"></div></details>
+    <div class="card mt-16" id="th-sig"></div>
+    <details class="card th-admin mt-16"><summary class="card-title" style="margin:0;cursor:pointer">Körbe, Regeln und News pflegen</summary><div id="th-adm"></div></details>
     <div class="th-note" id="th-foot"></div>`;
 
   const ex = Object.entries(P.excluded || {}).map(([k, v]) => `${k} (${v})`).join(' · ');
@@ -3287,18 +3297,18 @@ function thDetail() {
     <div class="th-sub" style="margin:-8px 0 12px">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · über 21 EMA ${n.b21} % · über 50 SMA ${n.b50} % · 1M &gt; QQQ ${n.pos} % · Träger ${thEsc(g.traeger.s)} (${thFmt(g.traeger.gap)} pp über Median)</div>
     <div class="th-hbox">${g.handel?.n ? `<b>Handelbar ${g.handel.n} von ${g.n}</b> · Median nur dieser Titel: 1W ${thFmt(g.handel.w)} · 1M ${thFmt(g.handel.m)} · 3M ${thFmt(g.handel.q)} pp${g.spekulativ ? ' · <span class="th-neg">die Spekulation trägt den Korb, nicht die handelbaren Titel</span>' : ''}` : `<b>Kein Titel handelbar</b> (Kurs &gt; ${TH.P.rules?.handel_preis ?? 10} $ und Umsatz &gt; ${TH.P.rules?.handel_dvol_mio ?? 50} Mio. $) · nur beobachten`}</div>
     ${thEtfBox(g)}
-    <div style="overflow-x:auto"><table class="th-tbl"><thead><tr><th>Titel</th><th>Kurs</th><th>Umsatz</th><th>1W</th><th>1M</th><th>3M</th><th>&gt;21</th><th>&gt;50</th></tr></thead><tbody>
+    <div class="ox-auto"><table class="th-tbl"><thead><tr><th>Titel</th><th>Kurs</th><th>Umsatz</th><th>1W</th><th>1M</th><th>3M</th><th>&gt;21</th><th>&gt;50</th></tr></thead><tbody>
     ${g.members.map(r => `<tr class="${r.handel === false ? 'th-dim' : ''}"><td>${thEsc(r.s)}${r.handel ? ' <span class="badge badge-green">handelbar</span>' : ''}<span class="muted">${thEsc(r.name)}</span></td><td>${r.px != null ? r.px.toFixed(2).replace('.', ',') : '—'}</td><td>${r.dv != null ? Math.round(r.dv) + ' Mio.' : '—'}</td><td class="${thCls(r.w)}">${thFmt(r.w)}</td><td class="${thCls(r.m)}">${thFmt(r.m)}</td><td class="${thCls(r.q)}">${thFmt(r.q)}</td><td>${r.a21 ? 'ja' : 'nein'}</td><td>${r.a50 ? 'ja' : 'nein'}</td></tr>`).join('')}
     </tbody></table></div><div class="th-note">Mitglieder: Stand Close ${thD(TH.P.stand)}, Renditen relativ zum QQQ in pp, Umsatz = Ø Dollarvolumen 20 Tage. Handelbar = Kurs über ${TH.P.rules?.handel_preis ?? 10} $ und Umsatz über ${TH.P.rules?.handel_dvol_mio ?? 50} Mio. $ (deine Watchlist-Kriterien). Blass = nur Messobjekt.</div>`;
   const nw = (g.news || []).map(x => `<div class="th-news"><b>${thD(x.d)}</b> ${thEsc(x.t)}${x.status === 'auto' ? ' <span class="badge badge-amber">ungeprüft</span>' : ''}<span class="th-small">Vorlauf bis ${thD(x.vor)}: 1W ${thFmt(x.w_vor)} pp, 1M ${thFmt(x.m_vor)} pp · seitdem ${thFmt(x.danach)} pp gg. QQQ · <a href="${thEsc(x.src)}" target="_blank" rel="noopener">Quelle</a></span></div>`).join('');
   const hl = (g.headlines || []).map(h => `<div class="th-hl"><span class="th-small">${thD(h.d)} · ${thEsc(h.pub)} · ${h.tickers.map(thEsc).join(', ')}</span>${h.gemeinsam ? '<span class="badge badge-blue">mehrere Titel</span> ' : ''}<a href="${thEsc(h.url)}" target="_blank" rel="noopener">${thEsc(h.t)}</a></div>`).join('');
   const fk = (g.faktor || []).length
-    ? `<p style="font-size:13px">Läuft im Gleichschritt mit (Korrelation ≥ 0,85, 60 Tage): ${g.faktor.map(thEsc).join(' · ')}. Zählt als ein Signal, nicht als mehrere.</p>`
-    : '<p style="font-size:13px;color:var(--text-muted)">Kein anderer Korb läuft im Gleichschritt.</p>';
-  document.getElementById('th-dn').innerHTML = `<div class="card-title">News-Abgleich</div>${nw || '<p style="font-size:13px;color:var(--text-muted)">Kein datierter Katalysator eingetragen.</p>'}
+    ? `<p style="font-size:var(--fs-md)">Läuft im Gleichschritt mit (Korrelation ≥ 0,85, 60 Tage): ${g.faktor.map(thEsc).join(' · ')}. Zählt als ein Signal, nicht als mehrere.</p>`
+    : '<p class="fs-md c-muted">Kein anderer Korb läuft im Gleichschritt.</p>';
+  document.getElementById('th-dn').innerHTML = `<div class="card-title">News-Abgleich</div>${nw || '<p class="fs-md c-muted">Kein datierter Katalysator eingetragen.</p>'}
     <div class="th-note">Lief der Korb schon vor der Nachricht, war er ein Frühsignal. Lief er erst danach, ist es nur eine Reaktion.</div>
-    ${hl ? `<div class="card-title" style="margin-top:18px">Schlagzeilen der letzten 14 Tage</div>${hl}<div class="th-note">Eine Meldung bei mehreren Titeln ist ein Kandidat für den Katalysator. Als datierte News eintragen: unten unter „pflegen“.</div>` : ''}
-    <div class="card-title" style="margin-top:18px">Faktor</div>${fk}`;
+    ${hl ? `<div class="card-title mt-16">Schlagzeilen der letzten 14 Tage</div>${hl}<div class="th-note">Eine Meldung bei mehreren Titeln ist ein Kandidat für den Katalysator. Als datierte News eintragen: unten unter „pflegen“.</div>` : ''}
+    <div class="card-title mt-16">Faktor</div>${fk}`;
 }
 
 // Deepvue Theme Tracker = diese ETFs (Today ±0,01 gegen Yahoo, 10 Sessions 9.–20.11.2026)
@@ -3306,7 +3316,7 @@ const TH_DV_ETF = { QTUM: 'Quantum', HACK: 'Cybersecurity', SMH: 'Semiconductors
 const TH_LESART = { 'Sub läuft vor dem Theme': 'badge-amber', 'Sub führt im Theme': 'badge-amber', 'Sub mit dem Theme': 'badge-green', 'Sub hinter dem Theme': 'badge-blue', 'Sub hinkt dem Theme': 'badge-red', 'beide schwach': 'badge-gray' };
 function thEtfBox(g) {
   const e = g.etf;
-  if (!e) return `<div class="th-hbox" style="color:var(--text-muted)">Kein Theme-ETF zugeordnet (unten unter „pflegen“ eintragen).</div>`;
+  if (!e) return `<div class="th-hbox c-muted">Kein Theme-ETF zugeordnet (unten unter „pflegen“ eintragen).</div>`;
   const v = g.vs_etf || {};
   return `<div class="th-hbox"><b>Theme-Ebene ${thEsc(e.s)}</b>${e.deepvue ? ` = Deepvue „${thEsc(e.deepvue)}“` : ' <span class="badge badge-gray" title="nicht gegen den Deepvue-Tracker verifiziert">nicht verifiziert</span>'}${e.eigen ? ' <span class="muted" style="display:inline">(eigener ETF für diesen Korb)</span>' : ''}: 1W ${thFmt(e.w)} · 1M ${thFmt(e.m)} · 3M ${thFmt(e.q)} pp · ${e.weeks}/4 Wochen vor dem QQQ
     <br>Korb minus Theme: 1W ${thFmt(v.w)} · 1M ${thFmt(v.m)} · 3M ${thFmt(v.q)} pp${g.lesart ? ` <span class="badge ${TH_LESART[g.lesart] || 'badge-gray'}">${thEsc(g.lesart)}</span>` : ''}
@@ -3325,7 +3335,7 @@ function thSignals() {
     return [`${thFmt(md)} pp`, `${Math.round(100 * xs.filter(v => v > 0).length / xs.length)} % positiv · n=${xs.length}`];
   };
   el.innerHTML = `<div class="card-title">Signale und Rückblick</div>
-    <div class="th-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${['', ...Object.keys(TH_RULE), 'handel', 'beob'].map(r => { const [v, t] = stat(r); const lbl = r === 'handel' ? 'Mit ≥ 2 handelbaren Titeln' : r === 'beob' ? 'Nur beobachten' : r ? TH_RULE[r] : 'Alle Signale'; return `<div class="stat-card" style="padding:12px 14px"><div class="stat-label">${lbl} · Median nach 10 Tagen</div><div class="stat-value" style="font-size:18px">${v}</div><span class="th-small" style="margin-top:4px">${t}</span></div>`; }).join('')}</div>
+    <div class="th-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${['', ...Object.keys(TH_RULE), 'handel', 'beob'].map(r => { const [v, t] = stat(r); const lbl = r === 'handel' ? 'Mit ≥ 2 handelbaren Titeln' : r === 'beob' ? 'Nur beobachten' : r ? TH_RULE[r] : 'Alle Signale'; return `<div class="stat-card" style="padding:12px 14px"><div class="stat-label">${lbl} · Median nach 10 Tagen</div><div class="stat-value" style="font-size:var(--fs-xl)">${v}</div><span class="th-small" style="margin-top:4px">${t}</span></div>`; }).join('')}</div>
     <div class="th-list" style="max-height:420px"><table class="th-tbl"><thead><tr><th>Signal</th><th>Datum</th><th>+5 T</th><th>+10 T</th><th>+20 T</th></tr></thead><tbody>
     ${S.map(s => `<tr data-k="${thEsc(s.sub)}"><td>${thEsc(s.sub)} <span class="badge badge-amber">${TH_RULE[s.rule] || thEsc(s.rule)}</span>${s.rueckschau ? ' <span class="badge badge-gray" title="Korb wurde erst nach diesem Datum angelegt">Rückschau</span>' : ''}${s.nur_beobachten ? ' <span class="badge badge-gray" title="weniger als 2 handelbare Titel">nur beobachten</span>' : ''}<span class="muted">${thEsc(s.text)}</span></td>
       <td>${thD(s.d)}</td>${['5', '10', '20'].map(k => `<td class="${thCls(s.forward?.[k])}">${thFmt(s.forward?.[k])}</td>`).join('')}</tr>`).join('')}
@@ -3355,8 +3365,8 @@ function thAdmin() {
   const T = TH.cfg.themes, R = TH.cfg.rules || {};
   const subsAll = Object.entries(T).flatMap(([th, s]) => Object.keys(s).map(k => [th, k]));
   el.innerHTML = `
-    <div class="th-note" style="margin-top:8px">Änderungen wirken beim nächsten Lauf (Mo–Sa 8:00 oder bei Anmeldung). Sofort: im Terminal <code>Trading_Tool/themes/run.sh --force</code>. Ändert sich ein Korb, beginnt sein „seit“-Datum neu, weil die Werte davor mit anderer Besetzung gerechnet wurden.</div>
-    <div class="card-title" style="margin-top:16px">Körbe</div>
+    <div class="th-note mt-8">Änderungen wirken beim nächsten Lauf (Mo–Sa 8:00 oder bei Anmeldung). Sofort: im Terminal <code>Trading_Tool/themes/run.sh --force</code>. Ändert sich ein Korb, beginnt sein „seit“-Datum neu, weil die Werte davor mit anderer Besetzung gerechnet wurden.</div>
+    <div class="card-title mt-16">Körbe</div>
     ${Object.entries(T).map(([th, subs]) => `<div class="th-adm-theme"><div class="th-adm-th">${thEsc(th)}</div>
       ${Object.entries(subs).map(([sub, b]) => `<div class="th-adm-sub" data-th="${thEsc(th)}" data-sub="${thEsc(sub)}">
         <div class="th-adm-name">${thEsc(sub)} <span class="muted">seit ${thD(b.seit)}</span></div>
@@ -3366,9 +3376,9 @@ function thAdmin() {
     <div class="grid-3" style="margin-top:12px;align-items:end">
       <div class="field"><label>Theme</label><input type="text" id="th-n-th" list="th-themes" placeholder="z. B. Quantum"><datalist id="th-themes">${Object.keys(T).map(t => `<option value="${thEsc(t)}">`).join('')}</datalist></div>
       <div class="field"><label>Neuer Korb</label><input type="text" id="th-n-sub" placeholder="Name des Sub-Themes"></div>
-      <div class="field"><label>Ticker (Komma)</label><input type="text" id="th-n-t" placeholder="ABC, DEF, GHI" style="text-transform:uppercase"></div>
-    </div><button class="btn btn-primary btn-sm" id="th-n-go" style="margin-top:8px">Korb anlegen</button>
-    <div class="card-title" style="margin-top:22px">Signalregeln</div>
+      <div class="field"><label>Ticker (Komma)</label><input class="uc" type="text" id="th-n-t" placeholder="ABC, DEF, GHI"></div>
+    </div><button class="btn btn-primary btn-sm mt-8" id="th-n-go">Korb anlegen</button>
+    <div class="card-title mt-24">Signalregeln</div>
     <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end">
       <div class="field"><label title="Median-1W rel. QQQ steigt über diese Schwelle">Sprung: 1W ab (pp)</label><input type="number" id="th-r-sprung" value="${R.sprung_1w ?? 20}" step="1"></div>
       <div class="field"><label title="Wochen>QQQ erreicht neu diesen Wert">Persistenz: Wochen ab</label><input type="number" id="th-r-wochen" value="${R.wochen_min ?? 3}" min="1" max="4" step="1"></div>
@@ -3379,23 +3389,23 @@ function thAdmin() {
       <div class="field"><label title="Titel gilt als handelbar ab diesem Kurs">Handelbar: Kurs über ($)</label><input type="number" id="th-r-hpx" value="${R.handel_preis ?? 10}" step="1" min="0"></div>
       <div class="field"><label title="… und diesem Ø-Dollarvolumen der letzten 20 Tage">Handelbar: Umsatz über (Mio. $)</label><input type="number" id="th-r-hdv" value="${R.handel_dvol_mio ?? 50}" step="5" min="0"></div>
     </div>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="th-r-kippt" ${R.kippt !== false ? 'checked' : ''} style="width:auto"> Kippt: Signal, wenn ein Führungskorb mit 1M unter den QQQ fällt</label>
-    <button class="btn btn-primary btn-sm" id="th-r-go" style="margin-top:8px">Regeln speichern</button>
-    <div class="card-title" style="margin-top:22px">Theme-ETF (Deepvue-Ebene)</div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:var(--fs-md)"><input class="w-auto" type="checkbox" id="th-r-kippt" ${R.kippt !== false ? 'checked' : ''}> Kippt: Signal, wenn ein Führungskorb mit 1M unter den QQQ fällt</label>
+    <button class="btn btn-primary btn-sm mt-8" id="th-r-go">Regeln speichern</button>
+    <div class="card-title mt-24">Theme-ETF (Deepvue-Ebene)</div>
     <div class="th-note" style="margin-top:0">Der Deepvue Theme Tracker zeigt die Rendite eines ETFs. Je Theme ein ETF; ein Korb kann einen eigenen bekommen (leer = wie das Theme). Grün = gegen den Tracker verifiziert.</div>
     <div class="th-list" style="max-height:none"><table class="th-tbl"><tbody>
     ${Object.entries(T).flatMap(([th, subs]) => [[th, th, true], ...Object.keys(subs).map(sb => [`${th}/${sb}`, sb, false])]).map(([k, lbl, top]) => { const v = (TH.cfg.etf_map || {})[k] || ''; return `<tr><td style="${top ? 'font-weight:600' : 'padding-left:22px'}">${thEsc(lbl)}</td><td style="width:130px"><input type="text" class="th-etf" data-k="${thEsc(k)}" value="${thEsc(v)}" placeholder="${top ? '—' : 'wie Theme'}" maxlength="8" style="width:100px;text-transform:uppercase"></td><td style="width:150px">${v ? (TH_DV_ETF[v] ? `<span class="badge badge-green">${thEsc(TH_DV_ETF[v])}</span>` : '<span class="badge badge-gray">nicht verifiziert</span>') : ''}</td></tr>`; }).join('')}
     </tbody></table></div>
-    <button class="btn btn-primary btn-sm" id="th-etf-go" style="margin-top:8px">ETF-Zuordnung speichern</button>
-    <div class="card-title" style="margin-top:22px">Datierte News (Katalysatoren)</div>
-    ${Object.entries(TH.news).flatMap(([sub, xs]) => xs.map((x, i) => `<div class="th-news" style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><b>${thEsc(sub)} · ${thD(x.d)}</b> ${thEsc(x.t)}${x.status === 'auto' ? ' <span class="badge badge-amber">ungeprüft</span>' : ''}<span class="th-small"><a href="${thEsc(x.src)}" target="_blank" rel="noopener">${thEsc(x.src)}</a></span></div>
+    <button class="btn btn-primary btn-sm mt-8" id="th-etf-go">ETF-Zuordnung speichern</button>
+    <div class="card-title mt-24">Datierte News (Katalysatoren)</div>
+    ${Object.entries(TH.news).flatMap(([sub, xs]) => xs.map((x, i) => `<div class="th-news" style="display:flex;gap:12px;align-items:flex-start"><div class="flex-1"><b>${thEsc(sub)} · ${thD(x.d)}</b> ${thEsc(x.t)}${x.status === 'auto' ? ' <span class="badge badge-amber">ungeprüft</span>' : ''}<span class="th-small"><a href="${thEsc(x.src)}" target="_blank" rel="noopener">${thEsc(x.src)}</a></span></div>
       ${x.status === 'auto' ? `<button class="btn btn-ghost btn-sm" data-nact="ok" data-sub="${thEsc(sub)}" data-i="${i}">Bestätigen</button>` : ''}<button class="btn btn-ghost btn-sm" data-nact="rm" data-sub="${thEsc(sub)}" data-i="${i}">Löschen</button></div>`)).join('') || '<p class="th-sub">Keine.</p>'}
-    <div class="grid-4" style="display:grid;grid-template-columns:1.2fr .8fr 2fr 1.5fr;gap:12px;margin-top:10px;align-items:end">
+    <div class="grid-4" style="display:grid;grid-template-columns:1.2fr .8fr 2fr 1.5fr;gap:12px;margin-top:12px;align-items:end">
       <div class="field"><label>Korb</label><select id="th-nw-sub">${subsAll.map(([, s]) => `<option>${thEsc(s)}</option>`).join('')}</select></div>
       <div class="field"><label>Erster öffentl. Tag</label><input type="date" id="th-nw-d"></div>
       <div class="field"><label>Nachricht</label><input type="text" id="th-nw-t" placeholder="Was ist passiert?"></div>
       <div class="field"><label>Quelle (URL)</label><input type="text" id="th-nw-src" placeholder="https://…"></div>
-    </div><button class="btn btn-primary btn-sm" id="th-nw-go" style="margin-top:8px">News eintragen</button>`;
+    </div><button class="btn btn-primary btn-sm mt-8" id="th-nw-go">News eintragen</button>`;
 
   el.querySelectorAll('.th-adm-sub').forEach(row => row.addEventListener('click', e => {
     const act = e.target.dataset.act; if (!act) return;
