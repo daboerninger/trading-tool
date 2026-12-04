@@ -1,0 +1,102 @@
+// Firestore-Anbindung fuer den Reiter Themes (firebase-admin aus /Dev/Trading/node_modules).
+//
+//   node firestore.js seed [--force]     baskets.json + news.json + Standard-Regeln → settings/themes_config, settings/themes_news
+//   node firestore.js export OUT.json    Konfiguration + offene Signale + letzter Stand → OUT.json (fuer basket_calc.py)
+//   node firestore.js upload RES.json    Ergebnis → themes/latest, themes/{Stand}, theme_signals/*, themes/status
+//   node firestore.js status ok|skip|error "Text"
+//
+// Firestore (unter users/{UID}/):
+//   settings/themes_config  { themes: {Theme: {Sub: {seit, t:[…]}}}, rules: {…} }   ← im Tool pflegbar
+//   settings/themes_news    { items: {Sub: [{d, t, src, status}]} }                  ← im Tool pflegbar
+//   themes/latest · themes/{YYYY-MM-DD} · themes/status
+//   theme_signals/{id}      { d, theme, sub, rule, text, members, werte, forward: {5,10,20}, headlines }
+const fs = require('fs');
+const path = require('path');
+const admin = require('firebase-admin');
+const serviceAccount = require(path.join(__dirname, '..', '..', 'trading-tool-181ce-firebase-adminsdk-fbsvc-e37af9bb04.json'));
+
+admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+const db = admin.firestore();
+const UID = 'OPfY8xdywLTU9wqWFwmtLRl7YFr2';
+const U = p => db.doc(`users/${UID}/${p}`);
+const now = admin.firestore.FieldValue.serverTimestamp;
+
+const DEFAULT_RULES = {
+  sprung_1w: 20,      // Signal "Sprung": Median-1W rel. QQQ steigt über diese Schwelle (pp)
+  wochen_min: 3,      // Signal "Persistenz": Wochen>QQQ erreicht neu diesen Wert (von 4)
+  breite_hoch: 80,    // Signal "Breite": Anteil > 50 SMA steigt auf mindestens …
+  breite_tief: 50,    // … nachdem er vor 5 Tagen unter diesem Wert lag
+  kippt: true,        // Signal "Kippt": ein Korb mit Wochen>=wochen_min fällt mit 1M rel. unter 0
+};
+
+async function seed(force) {
+  const cfgRef = U('settings/themes_config'), newsRef = U('settings/themes_news');
+  const [c, n] = await Promise.all([cfgRef.get(), newsRef.get()]);
+  if (!c.exists || force) {
+    const b = JSON.parse(fs.readFileSync(path.join(__dirname, 'baskets.json'), 'utf8'));
+    await cfgRef.set({ themes: b.themes, rules: DEFAULT_RULES, meta: b._meta, updated_at: now() });
+    console.log('themes_config angelegt');
+  } else console.log('themes_config existiert — nicht überschrieben (--force zum Überschreiben)');
+  if (!n.exists || force) {
+    const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'news.json'), 'utf8'));
+    const items = {};
+    for (const [k, v] of Object.entries(raw)) if (!k.startsWith('_')) items[k] = v.map(x => ({ ...x, status: 'bestaetigt' }));
+    await newsRef.set({ items, updated_at: now() });
+    console.log('themes_news angelegt');
+  } else console.log('themes_news existiert — nicht überschrieben');
+}
+
+async function exportCfg(out) {
+  const [c, n, latest, sig] = await Promise.all([
+    U('settings/themes_config').get(), U('settings/themes_news').get(), U('themes/latest').get(),
+    db.collection(`users/${UID}/theme_signals`).get(),
+  ]);
+  if (!c.exists) throw new Error('settings/themes_config fehlt — zuerst: node firestore.js seed');
+  const cfg = c.data();
+  const signals = sig.docs.map(d => ({ id: d.id, ...d.data() }))
+    .filter(s => !(s.forward && s.forward['20'] != null))          // nur Signale, deren 20-Tage-Rückblick noch offen ist
+    .map(({ updated_at, created_at, headlines, ...s }) => s);
+  const payload = {
+    themes: cfg.themes, rules: { ...DEFAULT_RULES, ...(cfg.rules || {}) },
+    news: n.exists ? (n.data().items || {}) : {},
+    last_stand: latest.exists ? latest.data().stand : null,
+    signals,
+  };
+  fs.writeFileSync(out, JSON.stringify(payload));
+  // lokale Sicherung der im Tool gepflegten Konfiguration (Google-Drive-Sync des Ordners)
+  fs.writeFileSync(path.join(__dirname, 'config_backup.json'), JSON.stringify({ themes: cfg.themes, rules: payload.rules, news: payload.news }, null, 1));
+  const nSub = Object.values(cfg.themes).reduce((a, t) => a + Object.keys(t).length, 0);
+  console.log(`Export: ${nSub} Körbe · ${signals.length} offene Signale · letzter Stand ${payload.last_stand}`);
+}
+
+async function upload(file) {
+  const res = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const { signals_new = [], signals_update = [], ...payload } = res;
+  const size = Buffer.byteLength(JSON.stringify(payload));
+  if (size > 900_000) throw new Error(`Payload ${size} Bytes — Firestore-Grenze 1 MiB`);
+  const doc = { ...payload, updated_at: now() };
+  const batch = db.batch();
+  batch.set(U('themes/latest'), doc);
+  batch.set(U(`themes/${payload.stand}`), doc);
+  for (const s of signals_new) batch.set(U(`theme_signals/${s.id}`), { ...s, created_at: now(), updated_at: now() }, { merge: true });
+  for (const s of signals_update) batch.set(U(`theme_signals/${s.id}`), { forward: s.forward, updated_at: now() }, { merge: true });
+  batch.set(U('themes/status'), {
+    ok: true, art: 'ok', stand: payload.stand, n_tickers: payload.n_tickers,
+    errors: payload.errors || [], neue_signale: signals_new.length, text: `Stand Close ${payload.stand}`, lauf: now(),
+  });
+  await batch.commit();
+  console.log(`Firestore: latest + ${payload.stand} (${(size / 1024).toFixed(0)} KB) · ${signals_new.length} neue Signale · ${signals_update.length} Rückblicke`);
+}
+
+async function status(art, text) {
+  const ref = U('themes/status');
+  const upd = { art, text: text || '', lauf: now() };
+  if (art === 'error') upd.ok = false;
+  await ref.set(upd, { merge: true });
+  console.log(`Status: ${art} ${text || ''}`);
+}
+
+const [cmd, a1, a2] = process.argv.slice(2);
+const run = { seed: () => seed(a1 === '--force'), export: () => exportCfg(a1), upload: () => upload(a1), status: () => status(a1, a2) }[cmd];
+if (!run) { console.error('Befehl: seed | export OUT | upload RES | status ok|skip|error TEXT'); process.exit(2); }
+run().then(() => process.exit(0)).catch(e => { console.error(e.message); process.exit(1); });

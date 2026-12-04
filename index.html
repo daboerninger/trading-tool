@@ -262,6 +262,20 @@
     .th-note { color:var(--text-muted);font-size:12px;margin-top:12px;line-height:1.5; }
     @media (max-width: 900px) { .th-grid,.th-det { grid-template-columns:1fr; } .th-list { max-height:none; } }
     @media (prefers-reduced-motion: no-preference) { .th-fig circle { transition:cx .35s,cy .35s; } }
+    .th-hl { font-size:13px;padding:6px 0;border-bottom:1px solid var(--border); }
+    .th-hl a { color:var(--text);text-decoration:none; } .th-hl a:hover { color:var(--accent); }
+    .th-admin summary { list-style:none; } .th-admin summary::-webkit-details-marker { display:none; }
+    .th-admin summary::after { content:' ▸'; } .th-admin[open] summary::after { content:' ▾'; }
+    .th-adm-theme { margin-bottom:12px; }
+    .th-adm-th { font-size:12px;font-weight:600;color:var(--text-dim);margin:8px 0 4px; }
+    .th-adm-sub { padding:8px 10px;background:var(--card2);border-radius:var(--radius-sm);margin-bottom:6px; }
+    .th-adm-name { font-size:13px;margin-bottom:6px; } .th-adm-name .muted { color:var(--text-muted);font-size:11px; }
+    .th-chips { display:flex;flex-wrap:wrap;gap:6px;align-items:center; }
+    .th-chips input { width:90px;padding:5px 8px;font-size:12px; }
+    .th-chip { display:inline-flex;align-items:center;gap:4px;font-family:'DM Mono',monospace;font-size:12px;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:2px 4px 2px 8px; }
+    .th-chip button { background:none;border:0;color:var(--text-muted);cursor:pointer;font-size:14px;line-height:1;padding:0 4px; }
+    .th-chip button:hover { color:var(--red); }
+    @media (max-width: 600px) { .th-admin .grid-4 { grid-template-columns:1fr !important; } }
   </style>
 </head>
 <body>
@@ -2720,28 +2734,49 @@ function renderHyperWindows(trades) {
 
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// TAB — THEMES (Sub-Theme-Koerbe; Daten: themes/run.sh → users/{uid}/themes/latest)
-// Messobjekte, keine Kandidaten. Rechnung siehe themes/basket_calc.py.
+// TAB — THEMES (Sub-Theme-Koerbe). Rechnung lokal: themes/run.sh (LaunchAgent Mo–Sa 8:00).
+// Liest themes/latest + themes/status + theme_signals; pflegt settings/themes_config + settings/themes_news.
+// Messobjekte, keine Kandidaten.
 // ═══════════════════════════════════════════════════════════════════════════════
-const TH = { P: null, lv: 'sub', x: 'q', y: 'm', t: 0, sel: null };
+const TH = { P: null, lv: 'sub', x: 'q', y: 'm', t: 0, sel: null, status: null, signals: [], cfg: null, news: null };
 const thEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const thFmt = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',');
 const thD = d => { const [y, m, t] = String(d).split('-'); return `${+t}.${+m}.${y}`; };
 const thCls = v => v == null ? '' : v > 0 ? 'th-pos' : 'th-neg';
+const thToday = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
 const TH_AX = { w: '1W rel. QQQ', m: '1M rel. QQQ', q: '3M rel. QQQ' };
+const TH_RULE = { sprung: 'Sprung', persistenz: 'Persistenz', breite: 'Breite', kippt: 'Kippt' };
+const thRef = (...p) => doc(db, 'users', auth.currentUser.uid, ...p);
 
 async function initThemes() {
   const el = document.getElementById('tab-themes');
   el.innerHTML = '<div class="empty-state">Lade Themes…</div>';
   try { const r = JSON.parse(localStorage.getItem('tt_themes_view') || '{}'); Object.assign(TH, { lv: r.lv || TH.lv, x: r.x || TH.x, y: r.y || TH.y }); } catch (e) {}
   try {
-    const snap = await getDoc(doc(db, 'users', auth.currentUser.uid, 'themes', 'latest'));
+    const [snap, st, sg, cf, nw] = await Promise.all([
+      getDoc(thRef('themes', 'latest')), getDoc(thRef('themes', 'status')),
+      getDocs(collection(db, 'users', auth.currentUser.uid, 'theme_signals')),
+      getDoc(thRef('settings', 'themes_config')), getDoc(thRef('settings', 'themes_news')),
+    ]);
+    TH.status = st.exists() ? st.data() : null;
+    TH.signals = sg.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.d.localeCompare(a.d) || a.sub.localeCompare(b.sub));
+    TH.cfg = cf.exists() ? cf.data() : null;
+    TH.news = nw.exists() ? (nw.data().items || {}) : {};
     if (!snap.exists()) { el.innerHTML = '<div class="empty-state">Noch keine Daten. Im Terminal <code>Trading_Tool/themes/run.sh</code> ausführen.</div>'; return; }
     renderThemesPayload(snap.data());
   } catch (e) {
     console.warn('Themes laden fehlgeschlagen:', e.message);
     el.innerHTML = `<div class="empty-state">Themes konnten nicht geladen werden (${thEsc(e.message)}).</div>`;
   }
+}
+
+function thStatusBadge(P) {
+  const s = TH.status, ageDays = Math.round((Date.now() - new Date(P.stand + 'T21:00:00Z')) / 864e5);
+  const lauf = s?.lauf?.toDate ? s.lauf.toDate() : null;
+  const when = lauf ? `${lauf.getDate()}.${lauf.getMonth() + 1}. ${String(lauf.getHours()).padStart(2, '0')}:${String(lauf.getMinutes()).padStart(2, '0')}` : '—';
+  if (s && s.art === 'error') return `<span class="badge badge-red" title="${thEsc(s.text)}">Letzter Lauf fehlgeschlagen (${when}): ${thEsc(s.text)}</span>`;
+  const cls = ageDays > 4 ? 'badge-amber' : 'badge-green';
+  return `<span class="badge ${cls}">Stand Close ${thD(P.stand)} · zuletzt geprüft ${when}${ageDays > 4 ? ' · veraltet' : ''}</span>`;
 }
 
 function renderThemesPayload(P) {
@@ -2751,17 +2786,17 @@ function renderThemesPayload(P) {
   const bs = [...subs].sort((a, b) => b.now.m - a.now.m)[0];
   const bt = [...ths].sort((a, b) => (b.weeks - a.weeks) || (b.now.m - a.now.m))[0];
   const nPos = subs.filter(g => g.now.m > 0).length;
-  const ageDays = Math.round((Date.now() - new Date(P.stand + 'T21:00:00Z')) / 864e5);
+  const nNew = TH.signals.filter(s => s.d === P.stand).length;
   document.getElementById('tab-themes').innerHTML = `
     <div class="th-head"><div>
       <div class="th-title">${thEsc(bt.theme)} führt seit ${bt.weeks} von 4 Wochen, ${thEsc(bs.sub)} ist das stärkste Sub-Theme</div>
       <div class="th-sub">Eigene Körbe unterhalb der Theme-ETFs · Median der Mitglieder relativ zum QQQ · Messobjekte, keine Kandidaten</div>
-    </div><span class="badge ${ageDays > 4 ? 'badge-amber' : 'badge-gray'}">Stand Close ${thD(P.stand)}${ageDays > 4 ? ' · veraltet, run.sh' : ''}</span></div>
+    </div>${thStatusBadge(P)}</div>
     <div class="th-kpis">
       <div class="card th-kpi"><b class="${thCls(bt.now.m)}">${thFmt(bt.now.m)} pp</b><span>${thEsc(bt.theme)} · 1M rel. QQQ</span></div>
       <div class="card th-kpi"><b class="${thCls(bs.now.m)}">${thFmt(bs.now.m)} pp</b><span>${thEsc(bs.sub)} · 1M</span></div>
       <div class="card th-kpi"><b>${nPos} / ${subs.length}</b><span>Sub-Themes mit 1M &gt; QQQ</span></div>
-      <div class="card th-kpi"><b>${P.n_tickers}</b><span>Titel im Messbestand</span></div>
+      <div class="card th-kpi"><b>${nNew}</b><span>neue Signale am ${thD(P.stand)}</span></div>
     </div>
     <div class="th-grid">
       <div class="card">
@@ -2779,10 +2814,13 @@ function renderThemesPayload(P) {
       </div>
     </div>
     <div class="th-det"><div class="card" id="th-dm"></div><div class="card" id="th-dn"></div></div>
+    <div class="card" style="margin-top:16px" id="th-sig"></div>
+    <details class="card th-admin" style="margin-top:16px"><summary class="card-title" style="margin:0;cursor:pointer">Körbe, Regeln und News pflegen</summary><div id="th-adm"></div></details>
     <div class="th-note" id="th-foot"></div>`;
 
   const ex = Object.entries(P.excluded || {}).map(([k, v]) => `${k} (${v})`).join(' · ');
-  document.getElementById('th-foot').textContent = `Quelle: Yahoo-Tagesbars, selbst gerechnet. 1W/1M/3M = 5/21/63 Handelstage. Wochen = Median-1W > QQQ in 4 nicht überlappenden Wochen. Punktgröße = Titelzahl, Deckkraft = Anteil über 50 SMA. Ausgeschlossen: ${ex || 'keine'}. Nicht geladen: ${(P.errors || []).length ? P.errors.map(e => e.split(':')[0]).join(', ') : 'keine'}. Gerechnet ${P.erzeugt}.`;
+  const nae = (P.naeherung || []).length ? ` Schlusskurs aus Stundenkerzen genähert: ${P.naeherung.join(', ')}.` : '';
+  document.getElementById('th-foot').textContent = `Quelle: Yahoo-Tagesbars, selbst gerechnet, nur abgeschlossene Handelstage. 1W/1M/3M = 5/21/63 Handelstage. Wochen = Median-1W > QQQ in 4 nicht überlappenden Wochen. Punktgröße = Titelzahl, Deckkraft = Anteil über 50 SMA. Ausgeschlossen: ${ex || 'keine'}. Nicht geladen: ${(P.errors || []).length ? P.errors.map(e => e.split(':')[0]).join(', ') : 'keine'}.${nae} Gerechnet ${P.erzeugt}. Automatischer Lauf Mo–Sa 8:00 und bei jeder Anmeldung.`;
   const save = () => { try { localStorage.setItem('tt_themes_view', JSON.stringify({ lv: TH.lv, x: TH.x, y: TH.y })); } catch (e) {} };
   const ax = document.getElementById('th-ax'), ay = document.getElementById('th-ay');
   ax.value = TH.x; ay.value = TH.y;
@@ -2793,10 +2831,11 @@ function renderThemesPayload(P) {
   const pick = k => { TH.sel = TH.sel === k ? null : k; thRender(); };
   document.getElementById('th-sc').onclick = e => { const k = e.target.closest('circle')?.dataset.k; if (k) pick(k); };
   document.getElementById('th-rk').onclick = e => { const k = e.target.closest('tr')?.dataset.k; if (k) pick(k); };
+  document.getElementById('th-sig').onclick = e => { const k = e.target.closest('tr[data-k]')?.dataset.k; if (k) { TH.lv = 'sub'; TH.sel = k; thRender(); document.getElementById('th-dm').scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
   const sc = document.getElementById('th-sc');
   if (TH.ro) TH.ro.disconnect();
   TH.ro = new ResizeObserver(() => thDraw()); TH.ro.observe(sc);
-  thRender();
+  thRender(); thSignals(); thAdmin();
 }
 
 const thKey = g => g.sub || g.theme;
@@ -2855,7 +2894,7 @@ function thRank() {
   const rows = thVis().map(g => ({ g, h: thAt(g, t) })).filter(r => r.h).sort((a, b) => (b.h[TH.y] ?? -1e9) - (a.h[TH.y] ?? -1e9));
   document.getElementById('th-lt').textContent = `Rangliste nach ${TH_AX[TH.y]}`;
   document.getElementById('th-rk').innerHTML = rows.map(({ g, h }) => `<tr data-k="${thEsc(thKey(g))}" class="${thKey(g) === TH.sel ? 'sel' : ''}">
-    <td>${thEsc(thKey(g))}<span class="muted">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel</span></td>
+    <td>${thEsc(thKey(g))}${(g.signale || []).length && t === last ? ` <span class="badge badge-amber">${g.signale.map(r => TH_RULE[r] || r).join(', ')}</span>` : ''}<span class="muted">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel</span></td>
     <td class="${thCls(h.w)}">${thFmt(h.w)}</td><td class="${thCls(h.m)}">${thFmt(h.m)}</td><td class="${thCls(h.q)}">${thFmt(h.q)}</td>
     <td>${t === last ? g.weeks + '/4' : '—'}</td><td>${h.b50 ?? '—'} %</td></tr>`).join('');
 }
@@ -2869,17 +2908,132 @@ function thDetail() {
     <div style="overflow-x:auto"><table class="th-tbl"><thead><tr><th>Titel</th><th>1W</th><th>1M</th><th>3M</th><th>&gt;21</th><th>&gt;50</th></tr></thead><tbody>
     ${g.members.map(r => `<tr><td>${thEsc(r.s)}<span class="muted">${thEsc(r.name)}</span></td><td class="${thCls(r.w)}">${thFmt(r.w)}</td><td class="${thCls(r.m)}">${thFmt(r.m)}</td><td class="${thCls(r.q)}">${thFmt(r.q)}</td><td>${r.a21 ? 'ja' : 'nein'}</td><td>${r.a50 ? 'ja' : 'nein'}</td></tr>`).join('')}
     </tbody></table></div><div class="th-note">Mitglieder: Stand Close ${thD(TH.P.stand)}, relativ zum QQQ in pp.</div>`;
-  const nw = (g.news || []).map(x => `<div class="th-news"><b>${thD(x.d)}</b> ${thEsc(x.t)}<span class="th-small">Vorlauf bis ${thD(x.vor)}: 1W ${thFmt(x.w_vor)} pp, 1M ${thFmt(x.m_vor)} pp · seitdem ${thFmt(x.danach)} pp gg. QQQ · <a href="${thEsc(x.src)}" target="_blank" rel="noopener">Quelle</a></span></div>`).join('');
+  const nw = (g.news || []).map(x => `<div class="th-news"><b>${thD(x.d)}</b> ${thEsc(x.t)}${x.status === 'auto' ? ' <span class="badge badge-amber">ungeprüft</span>' : ''}<span class="th-small">Vorlauf bis ${thD(x.vor)}: 1W ${thFmt(x.w_vor)} pp, 1M ${thFmt(x.m_vor)} pp · seitdem ${thFmt(x.danach)} pp gg. QQQ · <a href="${thEsc(x.src)}" target="_blank" rel="noopener">Quelle</a></span></div>`).join('');
+  const hl = (g.headlines || []).map(h => `<div class="th-hl"><span class="th-small">${thD(h.d)} · ${thEsc(h.pub)} · ${h.tickers.map(thEsc).join(', ')}</span>${h.gemeinsam ? '<span class="badge badge-blue">mehrere Titel</span> ' : ''}<a href="${thEsc(h.url)}" target="_blank" rel="noopener">${thEsc(h.t)}</a></div>`).join('');
   const fk = (g.faktor || []).length
     ? `<p style="font-size:13px">Läuft im Gleichschritt mit (Korrelation ≥ 0,85, 60 Tage): ${g.faktor.map(thEsc).join(' · ')}. Zählt als ein Signal, nicht als mehrere.</p>`
     : '<p style="font-size:13px;color:var(--text-muted)">Kein anderer Korb läuft im Gleichschritt.</p>';
-  document.getElementById('th-dn').innerHTML = `<div class="card-title">News-Abgleich</div>${nw || '<p style="font-size:13px;color:var(--text-muted)">Kein datierter Katalysator eingetragen (themes/news.json).</p>'}
+  document.getElementById('th-dn').innerHTML = `<div class="card-title">News-Abgleich</div>${nw || '<p style="font-size:13px;color:var(--text-muted)">Kein datierter Katalysator eingetragen.</p>'}
     <div class="th-note">Lief der Korb schon vor der Nachricht, war er ein Frühsignal. Lief er erst danach, ist es nur eine Reaktion.</div>
+    ${hl ? `<div class="card-title" style="margin-top:18px">Schlagzeilen der letzten 14 Tage</div>${hl}<div class="th-note">Eine Meldung bei mehreren Titeln ist ein Kandidat für den Katalysator. Als datierte News eintragen: unten unter „pflegen“.</div>` : ''}
     <div class="card-title" style="margin-top:18px">Faktor</div>${fk}`;
 }
 
+function thSignals() {
+  const S = TH.signals, el = document.getElementById('th-sig');
+  if (!S.length) { el.innerHTML = '<div class="card-title">Signale</div><p class="th-sub">Noch keine Signale.</p>'; return; }
+  const valid = S.filter(s => !s.rueckschau);
+  const stat = rule => {
+    const xs = valid.filter(s => !rule || s.rule === rule).map(s => s.forward?.['10']).filter(v => v != null).sort((a, b) => a - b);
+    if (!xs.length) return ['—', 'noch keine Daten'];
+    const md = xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2;
+    return [`${thFmt(md)} pp`, `${Math.round(100 * xs.filter(v => v > 0).length / xs.length)} % positiv · n=${xs.length}`];
+  };
+  el.innerHTML = `<div class="card-title">Signale und Rückblick</div>
+    <div class="th-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${['', ...Object.keys(TH_RULE)].map(r => { const [v, t] = stat(r); return `<div class="th-kpi" style="background:var(--card2);border-radius:var(--radius-sm);padding:10px 12px"><b style="font-size:16px">${v}</b><span>${r ? TH_RULE[r] : 'Alle Signale'} · Median nach 10 Tagen<br>${t}</span></div>`; }).join('')}</div>
+    <div class="th-list" style="max-height:420px"><table class="th-tbl"><thead><tr><th>Signal</th><th>Datum</th><th>+5 T</th><th>+10 T</th><th>+20 T</th></tr></thead><tbody>
+    ${S.map(s => `<tr data-k="${thEsc(s.sub)}"><td>${thEsc(s.sub)} <span class="badge badge-amber">${TH_RULE[s.rule] || thEsc(s.rule)}</span>${s.rueckschau ? ' <span class="badge badge-gray" title="Korb wurde erst nach diesem Datum angelegt">Rückschau</span>' : ''}<span class="muted">${thEsc(s.text)}</span></td>
+      <td>${thD(s.d)}</td>${['5', '10', '20'].map(k => `<td class="${thCls(s.forward?.[k])}">${thFmt(s.forward?.[k])}</td>`).join('')}</tr>`).join('')}
+    </tbody></table></div>
+    <div class="th-note">Rückblick = Median der beim Signal eingefrorenen Mitglieder relativ zum QQQ, ab dem Schlusskurs des Signaltags. Rückschau-Signale (Korb erst danach angelegt) zählen nicht in die Quoten. Ein Signal ist ein Hinweis, wo du suchen solltest, kein Kaufsignal.</div>`;
+}
+
+// ── Pflege: Koerbe, Regeln, News (wirken beim naechsten Lauf) ──
+async function thSaveCfg(msg) {
+  try {
+    await setDoc(thRef('settings', 'themes_config'), { ...TH.cfg, updated_at: serverTimestamp() });
+    showToast(msg || 'Gespeichert · wirkt beim nächsten Lauf', 'success');
+  } catch (e) { showToast('Speichern fehlgeschlagen', 'error'); }
+  thAdmin();
+}
+async function thSaveNews() {
+  try {
+    await setDoc(thRef('settings', 'themes_news'), { items: TH.news, updated_at: serverTimestamp() });
+    showToast('News gespeichert · wirkt beim nächsten Lauf', 'success');
+  } catch (e) { showToast('Speichern fehlgeschlagen', 'error'); }
+  thAdmin();
+}
+
+function thAdmin() {
+  const el = document.getElementById('th-adm'); if (!el) return;
+  if (!TH.cfg) { el.innerHTML = '<p class="th-sub">Keine Konfiguration in Firestore (settings/themes_config).</p>'; return; }
+  const T = TH.cfg.themes, R = TH.cfg.rules || {};
+  const subsAll = Object.entries(T).flatMap(([th, s]) => Object.keys(s).map(k => [th, k]));
+  el.innerHTML = `
+    <div class="th-note" style="margin-top:8px">Änderungen wirken beim nächsten Lauf (Mo–Sa 8:00 oder bei Anmeldung). Sofort: im Terminal <code>Trading_Tool/themes/run.sh --force</code>. Ändert sich ein Korb, beginnt sein „seit“-Datum neu, weil die Werte davor mit anderer Besetzung gerechnet wurden.</div>
+    <div class="card-title" style="margin-top:16px">Körbe</div>
+    ${Object.entries(T).map(([th, subs]) => `<div class="th-adm-theme"><div class="th-adm-th">${thEsc(th)}</div>
+      ${Object.entries(subs).map(([sub, b]) => `<div class="th-adm-sub" data-th="${thEsc(th)}" data-sub="${thEsc(sub)}">
+        <div class="th-adm-name">${thEsc(sub)} <span class="muted">seit ${thD(b.seit)}</span></div>
+        <div class="th-chips">${b.t.map(t => `<span class="th-chip">${thEsc(t)}<button data-act="rm" data-t="${thEsc(t)}" aria-label="${thEsc(t)} entfernen">×</button></span>`).join('')}
+          <input type="text" class="th-add" placeholder="Ticker" maxlength="10" style="width:90px;text-transform:uppercase"><button class="btn btn-ghost btn-sm" data-act="add">Hinzufügen</button>
+          <button class="btn btn-ghost btn-sm" data-act="del" style="margin-left:auto">Korb löschen</button></div></div>`).join('')}</div>`).join('')}
+    <div class="grid-3" style="margin-top:12px;align-items:end">
+      <div class="field"><label>Theme</label><input type="text" id="th-n-th" list="th-themes" placeholder="z. B. Quantum"><datalist id="th-themes">${Object.keys(T).map(t => `<option value="${thEsc(t)}">`).join('')}</datalist></div>
+      <div class="field"><label>Neuer Korb</label><input type="text" id="th-n-sub" placeholder="Name des Sub-Themes"></div>
+      <div class="field"><label>Ticker (Komma)</label><input type="text" id="th-n-t" placeholder="ABC, DEF, GHI" style="text-transform:uppercase"></div>
+    </div><button class="btn btn-primary btn-sm" id="th-n-go" style="margin-top:8px">Korb anlegen</button>
+    <div class="card-title" style="margin-top:22px">Signalregeln</div>
+    <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end">
+      <div class="field"><label title="Median-1W rel. QQQ steigt über diese Schwelle">Sprung: 1W ab (pp)</label><input type="number" id="th-r-sprung" value="${R.sprung_1w ?? 20}" step="1"></div>
+      <div class="field"><label title="Wochen>QQQ erreicht neu diesen Wert">Persistenz: Wochen ab</label><input type="number" id="th-r-wochen" value="${R.wochen_min ?? 3}" min="1" max="4" step="1"></div>
+      <div class="field"><label title="Anteil über 50 SMA steigt auf mindestens …">Breite: hoch (%)</label><input type="number" id="th-r-bh" value="${R.breite_hoch ?? 80}" step="5"></div>
+      <div class="field"><label title="… nachdem er vor 5 Tagen unter diesem Wert lag">Breite: vorher unter (%)</label><input type="number" id="th-r-bt" value="${R.breite_tief ?? 50}" step="5"></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="th-r-kippt" ${R.kippt !== false ? 'checked' : ''} style="width:auto"> Kippt: Signal, wenn ein Führungskorb mit 1M unter den QQQ fällt</label>
+    <button class="btn btn-primary btn-sm" id="th-r-go" style="margin-top:8px">Regeln speichern</button>
+    <div class="card-title" style="margin-top:22px">Datierte News (Katalysatoren)</div>
+    ${Object.entries(TH.news).flatMap(([sub, xs]) => xs.map((x, i) => `<div class="th-news" style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><b>${thEsc(sub)} · ${thD(x.d)}</b> ${thEsc(x.t)}${x.status === 'auto' ? ' <span class="badge badge-amber">ungeprüft</span>' : ''}<span class="th-small"><a href="${thEsc(x.src)}" target="_blank" rel="noopener">${thEsc(x.src)}</a></span></div>
+      ${x.status === 'auto' ? `<button class="btn btn-ghost btn-sm" data-nact="ok" data-sub="${thEsc(sub)}" data-i="${i}">Bestätigen</button>` : ''}<button class="btn btn-ghost btn-sm" data-nact="rm" data-sub="${thEsc(sub)}" data-i="${i}">Löschen</button></div>`)).join('') || '<p class="th-sub">Keine.</p>'}
+    <div class="grid-4" style="display:grid;grid-template-columns:1.2fr .8fr 2fr 1.5fr;gap:12px;margin-top:10px;align-items:end">
+      <div class="field"><label>Korb</label><select id="th-nw-sub">${subsAll.map(([, s]) => `<option>${thEsc(s)}</option>`).join('')}</select></div>
+      <div class="field"><label>Erster öffentl. Tag</label><input type="date" id="th-nw-d"></div>
+      <div class="field"><label>Nachricht</label><input type="text" id="th-nw-t" placeholder="Was ist passiert?"></div>
+      <div class="field"><label>Quelle (URL)</label><input type="text" id="th-nw-src" placeholder="https://…"></div>
+    </div><button class="btn btn-primary btn-sm" id="th-nw-go" style="margin-top:8px">News eintragen</button>`;
+
+  el.querySelectorAll('.th-adm-sub').forEach(row => row.addEventListener('click', e => {
+    const act = e.target.dataset.act; if (!act) return;
+    const th = row.dataset.th, sub = row.dataset.sub, b = T[th][sub];
+    if (act === 'rm') { b.t = b.t.filter(t => t !== e.target.dataset.t); b.seit = thToday(); thSaveCfg(`${e.target.dataset.t} aus ${sub} entfernt`); }
+    if (act === 'add') {
+      const v = row.querySelector('.th-add').value.trim().toUpperCase();
+      if (!/^[A-Z0-9.\-]{1,10}$/.test(v)) { showToast('Ticker ungültig', 'error'); return; }
+      if (b.t.includes(v)) { showToast(`${v} ist schon im Korb`, 'error'); return; }
+      b.t.push(v); b.seit = thToday(); thSaveCfg(`${v} zu ${sub} hinzugefügt`);
+    }
+    if (act === 'del') {
+      if (row.dataset.confirm !== '1') { row.dataset.confirm = '1'; e.target.textContent = 'Wirklich löschen?'; return; }
+      delete T[th][sub]; if (!Object.keys(T[th]).length) delete T[th]; thSaveCfg(`Korb ${sub} gelöscht`);
+    }
+  }));
+  el.querySelector('#th-n-go').onclick = () => {
+    const th = el.querySelector('#th-n-th').value.trim(), sub = el.querySelector('#th-n-sub').value.trim();
+    const ts = [...new Set(el.querySelector('#th-n-t').value.toUpperCase().split(/[\s,;]+/).filter(Boolean))];
+    if (!th || !sub) { showToast('Theme und Name angeben', 'error'); return; }
+    if (subsAll.some(([, s]) => s === sub)) { showToast('Diesen Korb gibt es schon', 'error'); return; }
+    if (ts.length < 3 || ts.some(t => !/^[A-Z0-9.\-]{1,10}$/.test(t))) { showToast('Mindestens 3 gültige Ticker', 'error'); return; }
+    (T[th] = T[th] || {})[sub] = { seit: thToday(), t: ts }; thSaveCfg(`Korb ${sub} angelegt`);
+  };
+  el.querySelector('#th-r-go').onclick = () => {
+    const num = id => +el.querySelector(id).value;
+    TH.cfg.rules = { sprung_1w: num('#th-r-sprung'), wochen_min: Math.min(4, Math.max(1, num('#th-r-wochen'))), breite_hoch: num('#th-r-bh'), breite_tief: num('#th-r-bt'), kippt: el.querySelector('#th-r-kippt').checked };
+    thSaveCfg('Regeln gespeichert · gelten ab dem nächsten Lauf');
+  };
+  el.querySelectorAll('[data-nact]').forEach(b => b.onclick = () => {
+    const xs = TH.news[b.dataset.sub], i = +b.dataset.i;
+    if (b.dataset.nact === 'ok') xs[i].status = 'bestaetigt'; else { xs.splice(i, 1); if (!xs.length) delete TH.news[b.dataset.sub]; }
+    thSaveNews();
+  });
+  el.querySelector('#th-nw-go').onclick = () => {
+    const sub = el.querySelector('#th-nw-sub').value, d = el.querySelector('#th-nw-d').value, t = el.querySelector('#th-nw-t').value.trim(), src = el.querySelector('#th-nw-src').value.trim();
+    if (!d || !t || !/^https?:\/\//.test(src)) { showToast('Datum, Text und Quelle (https://…) angeben', 'error'); return; }
+    (TH.news[sub] = TH.news[sub] || []).push({ d, t, src, status: 'bestaetigt' }); thSaveNews();
+  };
+}
+
 // lokaler Test ohne Login: nur auf localhost
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.TT_themesTest = renderThemesPayload;
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.TT_themesTest = (P, extra = {}) => { Object.assign(TH, extra); renderThemesPayload(P); };
 
 </script>
 </body>

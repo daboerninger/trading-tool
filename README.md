@@ -75,3 +75,21 @@ await db.collection('users').doc(UID).collection('positions').get();   // offene
 
 ## Deploy
 `firebase deploy` (Hosting). Braucht echtes Terminal-Login. no-cache-Header sind in `firebase.json` gesetzt.
+
+---
+
+## Reiter Themes (seit 4.12.2026)
+
+Sub-Theme-Körbe unterhalb der Theme-ETFs: Scatter, Rangliste, Signale mit Rückblick, Schlagzeilen, Pflege.
+Die Rechnung läuft **lokal** (der Browser darf Yahoo nicht direkt abfragen), das Tool liest nur Firestore.
+
+- `themes/run.sh` — Export aus Firestore → `basket_calc.py` (Yahoo-Tagesbars, nur abgeschlossene Handelstage) → Upload. `--force` rechnet denselben Stand neu.
+- **Automatisch:** LaunchAgent `local.tradingtool-themes`, Mo–Sa 8:00 und bei jeder Anmeldung (holt verpasste Tage nach, beendet sich sofort, wenn nichts Neues da ist). Einrichten/Entfernen: `themes/install_autostart.sh` / `themes/uninstall_autostart.sh`. Log: `themes/run.log`. Fehler → Mac-Mitteilung + roter Status im Reiter.
+- `themes/baskets.json`, `themes/news.json` — nur **Startwerte** (`node themes/firestore.js seed`). Gepflegt wird im Tool; jede Änderung eines Korbs setzt sein `seit`-Datum neu. Lokale Sicherung bei jedem Lauf: `themes/config_backup.json`.
+
+```
+users/{uid}/settings/themes_config   { themes: {Theme: {Sub: {seit, t:[…]}}}, rules }
+users/{uid}/settings/themes_news     { items: {Sub: [{d, t, src, status}]} }
+users/{uid}/themes/latest | status | {YYYY-MM-DD}
+users/{uid}/theme_signals/{Stand_korb_regel}   { members (eingefroren), werte, forward: {5,10,20}, rueckschau }
+```
