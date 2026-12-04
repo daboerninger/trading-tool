@@ -31,12 +31,20 @@ const DEFAULT_RULES = {
   handel_dvol_mio: 50 // handelbar: Ø-Dollarvolumen 20 Tage über … Mio. $
 };
 
+// Theme-Ebene: Deepvue-Tracker-ETF je Theme, "Theme/Sub" überschreibt für einen Korb (nur verifizierte Tracker-ETFs)
+const DEFAULT_ETF_MAP = {
+  'Quantum': 'QTUM', 'Cybersecurity': 'HACK', 'Semiconductors': 'SMH', 'AI-Infrastruktur': 'AIQ', 'Software': 'IGV',
+  'Space & Defense': 'ITA', 'Healthcare': 'VHT', 'Healthcare/Gen-Editierung': 'ARKG', 'Healthcare/Adipositas / GLP-1': 'IBB',
+  'Robotik & Autonomie': 'BOTZ', 'Energie & Strom': 'XLU', 'Energie & Strom/Solar': 'TAN',
+  'Fintech & Krypto/Bitcoin Miner': 'WGMI', 'Fintech & Krypto/Krypto-Aktien': 'IBIT', 'Rohstoffe': 'XLB',
+};
+
 async function seed(force) {
   const cfgRef = U('settings/themes_config'), newsRef = U('settings/themes_news');
   const [c, n] = await Promise.all([cfgRef.get(), newsRef.get()]);
   if (!c.exists || force) {
     const b = JSON.parse(fs.readFileSync(path.join(__dirname, 'baskets.json'), 'utf8'));
-    await cfgRef.set({ themes: b.themes, rules: DEFAULT_RULES, meta: b._meta, updated_at: now() });
+    await cfgRef.set({ themes: b.themes, rules: DEFAULT_RULES, etf_map: DEFAULT_ETF_MAP, meta: b._meta, updated_at: now() });
     console.log('themes_config angelegt');
   } else console.log('themes_config existiert — nicht überschrieben (--force zum Überschreiben)');
   if (!n.exists || force) {
@@ -55,18 +63,23 @@ async function exportCfg(out) {
   ]);
   if (!c.exists) throw new Error('settings/themes_config fehlt — zuerst: node firestore.js seed');
   const cfg = c.data();
+  if (!cfg.etf_map) {                                               // einmalig nachtragen, danach im Tool pflegbar
+    cfg.etf_map = DEFAULT_ETF_MAP;
+    await U('settings/themes_config').set({ etf_map: DEFAULT_ETF_MAP }, { merge: true });
+    console.log('etf_map angelegt');
+  }
   const signals = sig.docs.map(d => ({ id: d.id, ...d.data() }))
     .filter(s => !(s.forward && s.forward['20'] != null))          // nur Signale, deren 20-Tage-Rückblick noch offen ist
     .map(({ updated_at, created_at, headlines, ...s }) => s);
   const payload = {
-    themes: cfg.themes, rules: { ...DEFAULT_RULES, ...(cfg.rules || {}) },
+    themes: cfg.themes, rules: { ...DEFAULT_RULES, ...(cfg.rules || {}) }, etf_map: cfg.etf_map,
     news: n.exists ? (n.data().items || {}) : {},
     last_stand: latest.exists ? latest.data().stand : null,
     signals,
   };
   fs.writeFileSync(out, JSON.stringify(payload));
   // lokale Sicherung der im Tool gepflegten Konfiguration (Google-Drive-Sync des Ordners)
-  fs.writeFileSync(path.join(__dirname, 'config_backup.json'), JSON.stringify({ themes: cfg.themes, rules: payload.rules, news: payload.news }, null, 1));
+  fs.writeFileSync(path.join(__dirname, 'config_backup.json'), JSON.stringify({ themes: cfg.themes, rules: payload.rules, etf_map: cfg.etf_map, news: payload.news }, null, 1));
   const nSub = Object.values(cfg.themes).reduce((a, t) => a + Object.keys(t).length, 0);
   console.log(`Export: ${nSub} Körbe · ${signals.length} offene Signale · letzter Stand ${payload.last_stand}`);
 }

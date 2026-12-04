@@ -2896,7 +2896,7 @@ function thRank() {
   const rows = thVis().map(g => ({ g, h: thAt(g, t) })).filter(r => r.h).sort((a, b) => (b.h[TH.y] ?? -1e9) - (a.h[TH.y] ?? -1e9));
   document.getElementById('th-lt').textContent = `Rangliste nach ${TH_AX[TH.y]}`;
   document.getElementById('th-rk').innerHTML = rows.map(({ g, h }) => `<tr data-k="${thEsc(thKey(g))}" class="${thKey(g) === TH.sel ? 'sel' : ''}">
-    <td>${thEsc(thKey(g))}${(g.signale || []).length && t === last ? ` <span class="badge badge-amber">${g.signale.map(r => TH_RULE[r] || r).join(', ')}</span>` : ''}${g.spekulativ && t === last ? ' <span class="badge badge-red" title="Gesamt-Median ≥ 15 pp über dem Median der handelbaren Titel">Spekulation</span>' : ''}<span class="muted">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · handelbar ${g.handel?.n ?? '—'}</span></td>
+    <td>${thEsc(thKey(g))}${(g.signale || []).length && t === last ? ` <span class="badge badge-amber">${g.signale.map(r => TH_RULE[r] || r).join(', ')}</span>` : ''}${g.spekulativ && t === last ? ' <span class="badge badge-red" title="Gesamt-Median ≥ 15 pp über dem Median der handelbaren Titel">Spekulation</span>' : ''}<span class="muted">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · handelbar ${g.handel?.n ?? '—'}${g.etf && t === last ? ` · gg. ${thEsc(g.etf.s)} 1M ${thFmt(g.vs_etf?.m)}` : ''}</span></td>
     <td class="${thCls(h.w)}">${thFmt(h.w)}</td><td class="${thCls(h.m)}">${thFmt(h.m)}</td><td class="${thCls(h.q)}">${thFmt(h.q)}</td>
     <td>${t === last ? g.weeks + '/4' : '—'}</td><td>${h.b50 ?? '—'} %</td></tr>`).join('');
 }
@@ -2908,6 +2908,7 @@ function thDetail() {
   document.getElementById('th-dm').innerHTML = `<div class="card-title">${thEsc(thKey(g))}</div>
     <div class="th-sub" style="margin:-8px 0 12px">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · über 21 EMA ${n.b21} % · über 50 SMA ${n.b50} % · 1M &gt; QQQ ${n.pos} % · Träger ${thEsc(g.traeger.s)} (${thFmt(g.traeger.gap)} pp über Median)</div>
     <div class="th-hbox">${g.handel?.n ? `<b>Handelbar ${g.handel.n} von ${g.n}</b> · Median nur dieser Titel: 1W ${thFmt(g.handel.w)} · 1M ${thFmt(g.handel.m)} · 3M ${thFmt(g.handel.q)} pp${g.spekulativ ? ' · <span class="th-neg">die Spekulation trägt den Korb, nicht die handelbaren Titel</span>' : ''}` : `<b>Kein Titel handelbar</b> (Kurs &gt; ${TH.P.rules?.handel_preis ?? 10} $ und Umsatz &gt; ${TH.P.rules?.handel_dvol_mio ?? 50} Mio. $) · nur beobachten`}</div>
+    ${thEtfBox(g)}
     <div style="overflow-x:auto"><table class="th-tbl"><thead><tr><th>Titel</th><th>Kurs</th><th>Umsatz</th><th>1W</th><th>1M</th><th>3M</th><th>&gt;21</th><th>&gt;50</th></tr></thead><tbody>
     ${g.members.map(r => `<tr class="${r.handel === false ? 'th-dim' : ''}"><td>${thEsc(r.s)}${r.handel ? ' <span class="badge badge-green">handelbar</span>' : ''}<span class="muted">${thEsc(r.name)}</span></td><td>${r.px != null ? r.px.toFixed(2).replace('.', ',') : '—'}</td><td>${r.dv != null ? Math.round(r.dv) + ' Mio.' : '—'}</td><td class="${thCls(r.w)}">${thFmt(r.w)}</td><td class="${thCls(r.m)}">${thFmt(r.m)}</td><td class="${thCls(r.q)}">${thFmt(r.q)}</td><td>${r.a21 ? 'ja' : 'nein'}</td><td>${r.a50 ? 'ja' : 'nein'}</td></tr>`).join('')}
     </tbody></table></div><div class="th-note">Mitglieder: Stand Close ${thD(TH.P.stand)}, Renditen relativ zum QQQ in pp, Umsatz = Ø Dollarvolumen 20 Tage. Handelbar = Kurs über ${TH.P.rules?.handel_preis ?? 10} $ und Umsatz über ${TH.P.rules?.handel_dvol_mio ?? 50} Mio. $ (deine Watchlist-Kriterien). Blass = nur Messobjekt.</div>`;
@@ -2920,6 +2921,18 @@ function thDetail() {
     <div class="th-note">Lief der Korb schon vor der Nachricht, war er ein Frühsignal. Lief er erst danach, ist es nur eine Reaktion.</div>
     ${hl ? `<div class="card-title" style="margin-top:18px">Schlagzeilen der letzten 14 Tage</div>${hl}<div class="th-note">Eine Meldung bei mehreren Titeln ist ein Kandidat für den Katalysator. Als datierte News eintragen: unten unter „pflegen“.</div>` : ''}
     <div class="card-title" style="margin-top:18px">Faktor</div>${fk}`;
+}
+
+// Deepvue Theme Tracker = diese ETFs (Today ±0,01 gegen Yahoo, 10 Sessions 9.–20.11.2026)
+const TH_DV_ETF = { QTUM: 'Quantum', HACK: 'Cybersecurity', SMH: 'Semiconductors', AIQ: 'AI', IGV: 'Software', ITA: 'Aerospace', VHT: 'HealthCare', IBB: 'Biotechnology', ARKG: 'Genomics', BOTZ: 'Robotics', XLU: 'Utilities', TAN: 'Solar', WGMI: 'Bitcoin Miners', IBIT: 'Bitcoin', XLB: 'Materials', FFTY: 'Growth Stocks', OIH: 'Oil & Gas', XTL: 'Telecom', KWEB: 'China Internet', XLI: 'Industrials', IYT: 'Transports', XRT: 'Retail', XLRE: 'Real Estate', KBE: 'Banks', IHI: 'Medical', SLX: 'Steel', GDX: 'Gold Miners', SIL: 'Silver Miners', ITB: 'Home Construction', JETS: 'Airlines', SOCL: 'Social Media' };
+const TH_LESART = { 'Sub läuft vor dem Theme': 'badge-amber', 'Sub führt im Theme': 'badge-amber', 'Sub mit dem Theme': 'badge-green', 'Sub hinter dem Theme': 'badge-blue', 'Sub hinkt dem Theme': 'badge-red', 'beide schwach': 'badge-gray' };
+function thEtfBox(g) {
+  const e = g.etf;
+  if (!e) return `<div class="th-hbox" style="color:var(--text-muted)">Kein Theme-ETF zugeordnet (unten unter „pflegen“ eintragen).</div>`;
+  const v = g.vs_etf || {};
+  return `<div class="th-hbox"><b>Theme-Ebene ${thEsc(e.s)}</b>${e.deepvue ? ` = Deepvue „${thEsc(e.deepvue)}“` : ' <span class="badge badge-gray" title="nicht gegen den Deepvue-Tracker verifiziert">nicht verifiziert</span>'}${e.eigen ? ' <span class="muted" style="display:inline">(eigener ETF für diesen Korb)</span>' : ''}: 1W ${thFmt(e.w)} · 1M ${thFmt(e.m)} · 3M ${thFmt(e.q)} pp · ${e.weeks}/4 Wochen vor dem QQQ
+    <br>Korb minus Theme: 1W ${thFmt(v.w)} · 1M ${thFmt(v.m)} · 3M ${thFmt(v.q)} pp${g.lesart ? ` <span class="badge ${TH_LESART[g.lesart] || 'badge-gray'}">${thEsc(g.lesart)}</span>` : ''}
+    <span class="th-small">Läuft der Korb, während das Theme-ETF flach ist, steckt das Momentum in den Pure Plays (so lief PQC vor der NSA-Meldung). Lesart nach 1M relativ zum QQQ; „führt“ bzw. „hinter“ ab 10 pp Abstand.</span></div>`;
 }
 
 function thSignals() {
@@ -2990,6 +3003,12 @@ function thAdmin() {
     </div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="th-r-kippt" ${R.kippt !== false ? 'checked' : ''} style="width:auto"> Kippt: Signal, wenn ein Führungskorb mit 1M unter den QQQ fällt</label>
     <button class="btn btn-primary btn-sm" id="th-r-go" style="margin-top:8px">Regeln speichern</button>
+    <div class="card-title" style="margin-top:22px">Theme-ETF (Deepvue-Ebene)</div>
+    <div class="th-note" style="margin-top:0">Der Deepvue Theme Tracker zeigt die Rendite eines ETFs. Je Theme ein ETF; ein Korb kann einen eigenen bekommen (leer = wie das Theme). Grün = gegen den Tracker verifiziert.</div>
+    <div class="th-list" style="max-height:none"><table class="th-tbl"><tbody>
+    ${Object.entries(T).flatMap(([th, subs]) => [[th, th, true], ...Object.keys(subs).map(sb => [`${th}/${sb}`, sb, false])]).map(([k, lbl, top]) => { const v = (TH.cfg.etf_map || {})[k] || ''; return `<tr><td style="${top ? 'font-weight:600' : 'padding-left:22px'}">${thEsc(lbl)}</td><td style="width:130px"><input type="text" class="th-etf" data-k="${thEsc(k)}" value="${thEsc(v)}" placeholder="${top ? '—' : 'wie Theme'}" maxlength="8" style="width:100px;text-transform:uppercase"></td><td style="width:150px">${v ? (TH_DV_ETF[v] ? `<span class="badge badge-green">${thEsc(TH_DV_ETF[v])}</span>` : '<span class="badge badge-gray">nicht verifiziert</span>') : ''}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    <button class="btn btn-primary btn-sm" id="th-etf-go" style="margin-top:8px">ETF-Zuordnung speichern</button>
     <div class="card-title" style="margin-top:22px">Datierte News (Katalysatoren)</div>
     ${Object.entries(TH.news).flatMap(([sub, xs]) => xs.map((x, i) => `<div class="th-news" style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><b>${thEsc(sub)} · ${thD(x.d)}</b> ${thEsc(x.t)}${x.status === 'auto' ? ' <span class="badge badge-amber">ungeprüft</span>' : ''}<span class="th-small"><a href="${thEsc(x.src)}" target="_blank" rel="noopener">${thEsc(x.src)}</a></span></div>
       ${x.status === 'auto' ? `<button class="btn btn-ghost btn-sm" data-nact="ok" data-sub="${thEsc(sub)}" data-i="${i}">Bestätigen</button>` : ''}<button class="btn btn-ghost btn-sm" data-nact="rm" data-sub="${thEsc(sub)}" data-i="${i}">Löschen</button></div>`)).join('') || '<p class="th-sub">Keine.</p>'}
@@ -3027,6 +3046,16 @@ function thAdmin() {
     const num = id => +el.querySelector(id).value;
     TH.cfg.rules = { sprung_1w: num('#th-r-sprung'), wochen_min: Math.min(4, Math.max(1, num('#th-r-wochen'))), breite_hoch: num('#th-r-bh'), breite_tief: num('#th-r-bt'), kippt: el.querySelector('#th-r-kippt').checked, handel_preis: num('#th-r-hpx'), handel_dvol_mio: num('#th-r-hdv') };
     thSaveCfg('Regeln gespeichert · gelten ab dem nächsten Lauf');
+  };
+  el.querySelector('#th-etf-go').onclick = () => {
+    const m = {};
+    for (const i of el.querySelectorAll('.th-etf')) {
+      const v = i.value.trim().toUpperCase();
+      if (!v) continue;
+      if (!/^[A-Z0-9.\-]{1,8}$/.test(v)) { showToast(`ETF ungültig: ${v}`, 'error'); return; }
+      m[i.dataset.k] = v;
+    }
+    TH.cfg.etf_map = m; thSaveCfg('ETF-Zuordnung gespeichert · wirkt beim nächsten Lauf');
   };
   el.querySelectorAll('[data-nact]').forEach(b => b.onclick = () => {
     const xs = TH.news[b.dataset.sub], i = +b.dataset.i;

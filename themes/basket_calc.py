@@ -126,6 +126,16 @@ def corr(a, b):
     return sum((x - mx) * (y - my) for x, y in pairs) / (sx * sy) if sx and sy else None
 
 
+# Deepvue Theme Tracker = Rendite dieser ETFs, Today auf ±0,01 gegen Yahoo verifiziert (10 Sessions, 9.–20.11.2026)
+DEEPVUE_ETF = {"QTUM": "Quantum", "HACK": "Cybersecurity", "SMH": "Semiconductors", "AIQ": "AI", "IGV": "Software",
+               "ITA": "Aerospace", "VHT": "HealthCare", "IBB": "Biotechnology", "ARKG": "Genomics", "BOTZ": "Robotics",
+               "XLU": "Utilities", "TAN": "Solar", "WGMI": "Bitcoin Miners", "IBIT": "Bitcoin", "XLB": "Materials",
+               "FFTY": "Growth Stocks", "OIH": "Oil & Gas", "XTL": "Telecom", "KWEB": "China Internet", "XLI": "Industrials",
+               "IYT": "Transports", "XRT": "Retail", "XLRE": "Real Estate", "KBE": "Banks", "IHI": "Medical",
+               "SLX": "Steel", "GDX": "Gold Miners", "SIL": "Silver Miners", "ITB": "Home Construction", "JETS": "Airlines",
+               "SOCL": "Social Media"}
+
+
 def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:40]
 
@@ -137,11 +147,13 @@ def main():
     force = "--force" in a
     themes, rules, newsmap = cfg["themes"], cfg["rules"], cfg.get("news", {})
     open_signals = cfg.get("signals", [])
+    etf_map = {k: v.strip().upper() for k, v in (cfg.get("etf_map") or {}).items() if v and v.strip()}
+    etfs = sorted(set(etf_map.values()))
     tickers = sorted({t for th in themes.values() for b in th.values() for t in b["t"]}
                      | {t for s in open_signals for t in s.get("members", [])})
 
     with ThreadPoolExecutor(8) as ex:
-        res = list(ex.map(lambda s: _safe(bars, s), ["QQQ"] + tickers))
+        res = list(ex.map(lambda s: _safe(bars, s), ["QQQ"] + tickers + [e for e in etfs if e not in tickers]))
     data, names, errors = {}, {}, []
     for r in res:
         (errors.append(r) if isinstance(r, str) else (data.__setitem__(r[0], r[1]), names.__setitem__(r[0], r[2])))
@@ -156,7 +168,7 @@ def main():
     qc = [data["QQQ"][d][0] for d in dates]
 
     T = {}
-    for s in tickers:
+    for s in tickers + [e for e in etfs if e not in tickers]:
         if s not in data:
             continue
         row = [data[s].get(d) for d in dates]
@@ -180,7 +192,7 @@ def main():
         return (c[i] / c[i - n] - 1) * 100 - (qc[i] / qc[i - n] - 1) * 100
 
     excluded = {}
-    for s in T:
+    for s in [x for x in T if x in tickers]:
         dvs = [x for x in T[s]["dv"][-20:] if x is not None]
         trs = [x for x in T[s]["tr"][-20:] if x is not None]
         cs = [x for x in T[s]["c"][-20:] if x is not None]
@@ -190,7 +202,7 @@ def main():
             excluded[s] = f"Ø $-Vol 20T {st.mean(dvs) / 1e6:.1f} Mio."
         elif adr < 1.0 and span < 3.0:
             excluded[s] = f"Deal-Verdacht (ADR {adr:.2f} %, Spanne {span:.1f} %)"
-    live = [s for s in T if s not in excluded]
+    live = [s for s in T if s in tickers and s not in excluded]
 
     # Handelbar nach Daniels Watchlist-Kriterien (trading_rules.json screening): Kurs > 10 $, Ø-$-Vol 20T > 50 Mio.
     H_PX, H_DV = rules.get("handel_preis", 10), rules.get("handel_dvol_mio", 50)
@@ -242,6 +254,34 @@ def main():
         out.append(dict(theme=th, sub=sub, n=len(mem), seit=seit, now=now, hist=hist, weeks=weeks_at(mem, last),
                         traeger=dict(s=mrows[0]["s"], gap=round((mrows[0]["m"] or 0) - (now["m"] or 0), 2)),
                         members=mrows, handel=now_h, spekulativ=spek, _mem=mem, _daily=daily))
+
+    # Theme-Ebene: Deepvue-ETF des Themes (Sub-Eintrag "Theme/Sub" vor Theme-Eintrag)
+    def lesart(sm, em):
+        if sm is None or em is None:
+            return None
+        if sm > 0 >= em:
+            return "Sub läuft vor dem Theme"
+        if sm > 0 and em > 0:                    # beide vor dem QQQ: der Abstand entscheidet (±10 pp)
+            return "Sub führt im Theme" if sm - em >= 10 else "Sub hinter dem Theme" if sm - em <= -10 else "Sub mit dem Theme"
+        if em > 0 >= sm:
+            return "Sub hinkt dem Theme"
+        return "beide schwach"
+    for g in out:
+        if g.get("zuwenig"):
+            continue
+        key = f"{g['theme']}/{g['sub']}" if g["sub"] and f"{g['theme']}/{g['sub']}" in etf_map else g["theme"]
+        e = etf_map.get(key)
+        if not e:
+            continue
+        if e not in T:
+            errors.append(f"{e}: Theme-ETF nicht ladbar")
+            continue
+        ev = {k: (None if v is None else round(v, 2)) for k, v in (("w", rel(e, last, 5)), ("m", rel(e, last, 21)), ("q", rel(e, last, 63)))}
+        ewk = sum(1 for k in (0, 5, 10, 15) if (rel(e, last - k, 5) or 0) > 0)
+        g["etf"] = dict(s=e, deepvue=DEEPVUE_ETF.get(e), verifiziert=e in DEEPVUE_ETF, eigen=key != g["theme"],
+                        weeks=ewk, **ev)
+        g["vs_etf"] = {k: (None if g["now"][k] is None or ev[k] is None else round(g["now"][k] - ev[k], 2)) for k in "wmq"}
+        g["lesart"] = lesart(g["now"]["m"], ev["m"])
 
     # News-Vorlauf
     for g in out:
@@ -329,7 +369,7 @@ def main():
         g.pop("_mem", None)
 
     payload = dict(stand=stand, erzeugt=datetime.now().strftime("%Y-%m-%d %H:%M"), dates=[dates[i] for i in idx],
-                   groups=out, excluded=excluded, errors=errors, naeherung=NAEHERUNG, n_tickers=len(live), rules=rules,
+                   groups=out, etf_map=etf_map, excluded=excluded, errors=errors, naeherung=NAEHERUNG, n_tickers=len(live), rules=rules,
                    signals_new=sig_new, signals_update=sig_upd)
     json.dump(payload, open(out_json, "w"), ensure_ascii=False)
     _print(payload)
@@ -344,7 +384,8 @@ def _print(p):
     print(f"Stand Close {p['stand']} · {p['n_tickers']} Titel · Top 5 nach 1M:")
     for g in rows[:5]:
         print(f"  {g['sub']}: 1W {f(g['now']['w'])} · 1M {f(g['now']['m'])} · {g['weeks']}/4 Wochen · handelbar {g['handel']['n']}/{g['n']}"
-              + (f" (1M {f(g['handel'].get('m'))})" if g['handel']['n'] else "") + (" · Spekulation trägt" if g['spekulativ'] else ""))
+              + (f" (1M {f(g['handel'].get('m'))})" if g['handel']['n'] else "") + (" · Spekulation trägt" if g['spekulativ'] else "")
+              + (f" · {g['etf']['s']} 1M {f(g['etf']['m'])} → {g['lesart']}" if g.get("etf") else ""))
     for s in p["signals_new"]:
         print(f"SIGNAL {s['sub']} [{s['rule']}] {s['text']}" + (" · nur beobachten" if s["nur_beobachten"] else ""))
     if p["signals_update"]:
