@@ -13,12 +13,12 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg: #151921; --card: #1C2130; --card2: #232840; --border: #2E3650;
+      --bg: #151921; --card: #1C2130; --card2: #282E47; --border: #2E3650;
       --accent: #4F8EF7; --accent-dim: rgba(79,142,247,0.15);
       --green: #34D399; --green-dim: rgba(52,211,153,0.15);
       --red: #F87171; --red-dim: rgba(248,113,113,0.15);
       --amber: #FBBF24; --amber-dim: rgba(251,191,36,0.15);
-      --text: #E2E8F0; --text-muted: #7A8BA8; --text-dim: #A0ADBF;
+      --text: #E2E8F0; --text-muted: #8999B5; --text-dim: #A0ADBF;
       --radius: 10px; --radius-sm: 6px;
     }
 
@@ -341,6 +341,7 @@
     .th-tbl tbody tr { cursor:pointer; }
     .th-tbl tbody tr:hover { background:var(--card2); }
     .th-tbl tr.sel td { background:var(--accent-dim); }
+    .th-tbl tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
     .th-tbl .muted,.th-small { color:var(--text-muted);font-size:11px;display:block; }
     .th-pos { color:var(--green); } .th-neg { color:var(--red); }
     .th-det { display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:16px; }
@@ -1000,12 +1001,12 @@ function initCalc() {
 
       <div class="result-panel">
         <div class="card-title">Ergebnis</div>
-        <div class="result-row"><span class="result-label">Limit-Kurs</span><span class="result-value accent" id="r-limit">—</span></div>
+        <div class="result-row"><span class="result-label">Limit-Kurs</span><span class="result-value" id="r-limit">—</span></div>
         <div class="result-row"><span class="result-label">Stopp-Kurs</span><span class="result-value red" id="r-stopp">—</span></div>
         <div class="result-row"><span class="result-label">Risiko / Stück</span><span class="result-value" id="r-rps">—</span></div>
-        <div class="result-row"><span class="result-label">Stück</span><span class="result-value big accent" id="r-shares">—</span></div>
+        <div class="result-row"><span class="result-label">Stück</span><span class="result-value big" id="r-shares">—</span></div>
         <div class="result-row"><span class="result-label">Positionsgröße</span><span class="result-value" id="r-possize">—</span></div>
-        <div class="result-row"><span class="result-label">Risiko (€)</span><span class="result-value amber" id="r-riskeur">—</span></div>
+        <div class="result-row"><span class="result-label">Risiko (€)</span><span class="result-value" id="r-riskeur">—</span></div>
         <div id="r-cap" style="display:none;padding:8px 10px;border-radius:var(--radius-sm);background:var(--amber-dim);color:var(--amber);font-size:12px;margin:6px 0"></div>
         <div class="result-row"><span class="result-label">1R Ziel</span><span class="result-value green" id="r-1r">—</span></div>
         <div class="result-row"><span class="result-label">2R Ziel</span><span class="result-value green" id="r-2r">—</span></div>
@@ -1169,7 +1170,7 @@ function updateEdgeRecommendation(n) {
     title = '50% — Pilot';
     text  = '· unter der Schwelle';
   } else {
-    bg = 'var(--accent-dim)'; color = 'var(--accent)';
+    bg = 'var(--green-dim)'; color = 'var(--green)';
     title = '100% — Standard';
     text  = '· Schwelle erfüllt';
   }
@@ -2378,13 +2379,13 @@ function renderJournalTrades() {
             <td class="mono">${fmt(t.entry)} €</td>
             <td class="mono">${fmt(t.exit_kurs)} €</td>
             <td class="mono">${t.aktien}</td>
-            <td class="mono" style="color:var(--amber)">${t.risk_eur ? fmt(t.risk_eur)+' €' : '—'} <span style="color:var(--text-muted);font-size:11px">${t.entry && t.stopp_hard ? '('+fmt((t.entry-t.stopp_hard)/t.entry*100,2)+'%)' : ''}</span></td>
+            <td class="mono">${t.risk_eur ? fmt(t.risk_eur)+' €' : '—'} <span style="color:var(--text-muted);font-size:11px">${t.entry && t.stopp_hard ? '('+fmt((t.entry-t.stopp_hard)/t.entry*100,2)+'%)' : ''}</span></td>
             <td class="mono" style="color:${(t.pnl_abs||0)>=0?'var(--green)':'var(--red)'}">
               ${(t.pnl_abs||0)>=0?'+':''}${fmt(t.pnl_abs)} €</td>
             <td><span class="badge ${(t.pnl_r||0)>=0?'badge-green':'badge-red'}">
               ${(t.pnl_r||0)>=0?'+':''}${fmt(t.pnl_r,2)}R</span></td>
             <td><span class="badge badge-gray">${t.exit_grund||'—'}</span></td>
-            <td><span class="badge badge-blue">${t.setup_grad||'—'}</span></td>
+            <td>${t.setup_grad ? `<span class="badge badge-gray">${t.setup_grad}</span>` : '—'}</td>
             <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted)"
                 title="${t.lernpunkt||''}">${t.lernpunkt||'—'}</td>
           </tr>`).join('')}
@@ -2596,14 +2597,14 @@ function renderStats() {
   const pos = cum >= 0;
   canvas._chart = new Chart(canvas.getContext('2d'), {
     type: 'line',
-    data: { labels, datasets: [{ data, borderColor: pos?'#34D399':'#F87171',
-      backgroundColor: pos?'rgba(52,211,153,0.08)':'rgba(248,113,113,0.08)',
+    data: { labels, datasets: [{ data, borderColor: pos ? CH.win : CH.loss,
+      backgroundColor: pos ? CH.winDim : CH.lossDim,
       borderWidth: 2, pointRadius: 3, fill: true, tension: 0.3 }] },
     options: { responsive: true, plugins: { legend: { display: false },
         tooltip: { callbacks: { label: c => `${c.raw>=0?'+':''}${fmt(c.raw,2)}R` } } },
       scales: {
-        x: { ticks: { color:'#64748B', font:{family:'DM Mono',size:10} }, grid:{color:'#252A37'} },
-        y: { ticks: { color:'#64748B', font:{family:'DM Mono',size:10}, callback: v=>`${v>=0?'+':''}${String(v).replace('.', ',')}R` }, grid:{color:'#252A37'} }
+        x: { ticks: { color: CH.tick, font: CH.font }, grid: { color: CH.grid } },
+        y: { ticks: { color: CH.tick, font: CH.font, callback: v=>`${v>=0?'+':''}${String(v).replace('.', ',')}R` }, grid: { color: CH.grid } }
       } }
   });
 
@@ -2632,7 +2633,7 @@ function renderStats() {
       const wr  = rs.filter(r=>r>0).length/rs.length;
       return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)">
         <div style="display:flex;gap:10px;align-items:center">
-          <span class="badge badge-blue">${g}</span>
+          <span class="badge badge-gray">${g}</span>
           <span class="text-muted">${rs.length} Trades · ${(wr*100).toFixed(0)}% Win</span>
         </div>
         <span style="font-family:'DM Mono',monospace;font-size:13px;color:${avg>=0?'var(--green)':'var(--red)'}">
@@ -2705,12 +2706,18 @@ function renderStats() {
 
 // ─── Jeff Sun: Monats-Verlauf (PF, Ø R-Verlust, Max R-Verlust, Verluststrecke) ───
 // ─── Chart-Konstanten (Palette gegen die dunkle Kartenfläche validiert) ───
+// 4.12.2026: Farben aus den CSS-Variablen statt eigener Toene (vorher #059669/#EF4444,
+// also ein zweites Gruen/Rot neben --green/--red).
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const CH = {
-  win:  '#059669',   // Gewinner
-  loss: '#EF4444',   // Verlierer
-  surf: '#1C2130',   // --card, dient als 2px-Trennspalt zwischen Segmenten
-  grid: '#2E3650',
-  tick: '#7A8BA8',
+  win:  cssVar('--green'),        // Gewinner
+  loss: cssVar('--red'),          // Verlierer
+  winDim:  cssVar('--green-dim'),
+  lossDim: cssVar('--red-dim'),
+  surf: cssVar('--card'),         // dient als 2px-Trennspalt zwischen Segmenten
+  grid: cssVar('--border'),
+  tick: cssVar('--text-muted'),
+  dim:  cssVar('--text-dim'),
   font: { family: 'DM Mono', size: 10 }
 };
 
@@ -2734,7 +2741,7 @@ const valueLabels = {
       });
       if (!isFinite(top)) return;
       const neg = String(txt).startsWith('−') || String(txt).startsWith('-');
-      ctx.fillStyle = neg ? CH.loss : (String(txt).startsWith('+') ? CH.win : '#A0ADBF');
+      ctx.fillStyle = neg ? CH.loss : (String(txt).startsWith('+') ? CH.win : CH.dim);
       const x = chart.getDatasetMeta(0).data[i].x;
       if (neg) ctx.fillText(txt, x, bottom + 14); else ctx.fillText(txt, x, top - 6);
     });
@@ -2753,7 +2760,7 @@ const axisBase = (stacked, fmtY) => ({
   y: { stacked, ticks: { color: CH.tick, font: CH.font, callback: fmtY }, grid: { color: CH.grid } }
 });
 const legendBase = { display: true, position: 'bottom',
-  labels: { color: '#A0ADBF', font: { family: 'DM Mono', size: 10 }, boxWidth: 10, boxHeight: 10, padding: 14 } };
+  labels: { color: CH.dim, font: { family: 'DM Mono', size: 10 }, boxWidth: 10, boxHeight: 10, padding: 14 } };
 
 // ─── Aktivität + Ergebnis pro Monat (beide nach KAUFDATUM) ───
 function renderMonthlyCharts(trades) {
@@ -2912,7 +2919,7 @@ function renderMonthlyReview(trades) {
       <td class="mono">${s.n}</td>
       <td class="mono">${fmt(s.winPct, 0)}%</td>
       <td class="mono" style="color:${pfCol};font-weight:600">${pfTxt(s.pf)}${arrow(s.pf, p?p.pf:null, true)}</td>
-      <td class="mono" style="color:var(--amber)">${s.avgLoss ? fmt(s.avgLoss,2)+'R' : '—'}${arrow(s.avgLoss, p?p.avgLoss:null, false)}</td>
+      <td class="mono">${s.avgLoss ? fmt(s.avgLoss,2)+'R' : '—'}${arrow(s.avgLoss, p?p.avgLoss:null, false)}</td>
       <td class="mono" style="color:${worstBad?'var(--red)':'var(--text-dim)'}">
         ${fmt(worstR,2)}R <span style="color:var(--text-muted);font-size:11px">(${s.worst.ticker} · ${fmt(s.worst.pnl_abs)}€)</span>${arrow(worstR, p?(p.worst.pnl_r||0):null, false)}</td>
       <td><span class="badge ${s.streak>=4?'badge-red':s.streak>=2?'badge-amber':'badge-gray'}">${s.streak}</span></td>
@@ -2965,7 +2972,7 @@ function renderHyperWindows(trades) {
     return `<div style="padding:12px 0;border-bottom:1px solid var(--border)">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
         <strong class="text-mono">${fmtDate(c[0].kaufdatum)}–${fmtDate(c[c.length-1].kaufdatum)}</strong>
-        <span class="badge badge-blue">${c.length} Entries</span>
+        <span class="badge badge-gray">${c.length} Entries</span>
         <span class="badge ${badRate?'badge-red':'badge-gray'}">${losers}/${c.length} Verlust</span>
         <span class="mono" style="color:${sumR>=0?'var(--green)':'var(--red)'};font-size:12px">${sumR>=0?'+':''}${fmt(sumR,2)}R gesamt</span>
       </div>
