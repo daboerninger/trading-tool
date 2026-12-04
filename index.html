@@ -112,6 +112,37 @@
     .check-dot.pass { background: var(--green); } .check-dot.fail { background: var(--red); } .check-dot.warn { background: var(--amber); }
     .btn-row { display: flex; gap: 8px; margin-top: 16px; }
     .btn-row .btn { flex: 1; }
+    .check-dot.idle { background: var(--border); }
+
+    /* Rechner-Umbau (4.12.2026) */
+    .calc-basis { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: end; }
+    .calc-mini-label { display: block; font-size: 11px; font-weight: 500; color: var(--text-muted); letter-spacing: .5px; text-transform: uppercase; margin-bottom: 5px; }
+    .calc-mini-label strong { text-transform: none; }
+    .calc-settings { margin-top: 12px; }
+    .calc-settings > summary { list-style: none; cursor: pointer; font-size: 12px; color: var(--text-dim); display: flex; gap: 8px; align-items: center; }
+    .calc-settings > summary::-webkit-details-marker { display: none; }
+    .calc-edit-link { color: var(--accent); font-size: 12px; }
+    .calc-settings[open] .calc-edit-link::after { content: ' ▾'; }
+    .calc-settings:not([open]) .calc-edit-link::after { content: ' ▸'; }
+    .calc-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+    .calc-order { display: flex; flex-direction: column; gap: 8px; }
+    .calc-start-row { display: flex; gap: 6px; }
+    .calc-start-row input { flex: 1; }
+    .calc-links { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+    .link-btn { background: none; border: 0; padding: 4px 2px; font: inherit; font-size: 12px; color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; cursor: pointer; }
+    .link-btn:hover { color: var(--accent); }
+    /* Segment-Umschalter (gemeinsam fuer Rechner und Themes) */
+    .seg, .th-seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+    .seg button, .th-seg button { background: none; border: 0; color: var(--text-muted); font: inherit; font-size: 12px; padding: 8px 12px; cursor: pointer; white-space: nowrap; }
+    .seg button.on, .th-seg button.on { background: var(--accent-dim); color: var(--accent); }
+    /* Mobile Ergebniszeile im Rechner (nur einspaltig sichtbar) */
+    .calc-mbar { display: none; }
+    @media (max-width: 900px) {
+      .calc-mbar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; padding: 12px 16px; background: var(--card2); border: 0; border-top: 1px solid var(--border); color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; text-align: center; cursor: pointer; }
+      #tab-calc .calc-layout { padding-bottom: 56px; }
+      .result-panel { position: static; }
+    }
+    @media (max-width: 600px) { .calc-basis { grid-template-columns: 1fr; } }
 
     /* Positions */
     .position-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 12px; }
@@ -176,6 +207,7 @@
 
     /* Toast */
     #toast-container { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 2000; }
+    @media (max-width: 900px) { #toast-container { bottom: 64px; right: 12px; left: 12px; align-items: flex-end; } }
     .toast { padding: 12px 18px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; animation: slideIn .2s ease; max-width: 300px; }
     .toast.success { background: var(--green); color: #0D0F14; } .toast.error { background: var(--red); color: #0D0F14; } .toast.info { background: var(--accent); color: #0D0F14; }
     @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
@@ -183,7 +215,7 @@
     /* Misc */
     .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
     .empty-state p { font-size: 13px; }
-    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .section-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 16px; }
     .section-title { font-size: 15px; font-weight: 600; }
     .text-muted { color: var(--text-muted); font-size: 12px; }
     .text-mono { font-family: 'DM Mono', monospace; }
@@ -211,7 +243,45 @@
     }
     .tab-nav { overflow-x: auto; scrollbar-width: none; }
     .tab-nav::-webkit-scrollbar { display: none; }
-    .kandidaten-table-wrap { overflow-x: auto; }
+    /* Kandidaten (4.12.2026) */
+    .k-wrap { overflow-x: auto; padding: 8px 12px; }
+    .k-table td { vertical-align: top; }
+    .k-table th:first-child, .k-table td:first-child { position: sticky; left: 0; background: var(--card); z-index: 1; }
+    .k-table tr:hover td:first-child { background: var(--card2); }
+    .k-sub { display: block; font-size: 11px; color: var(--text-muted); }
+    .k-theme { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+    .k-unter td, .k-unter td strong { color: var(--text-muted); } .k-unter .ra-pill, .k-unter .badge { opacity: .55; }
+    .k-table td:first-child { white-space: nowrap; }
+    /* Aktionen rechts fixiert: „Erfassen“ ist ohne Seitwärtsscrollen erreichbar */
+    .k-act { white-space: nowrap; text-align: right; position: sticky; right: 0; background: var(--card); box-shadow: -8px 0 8px -6px rgba(0,0,0,.5); }
+    .k-table thead th:last-child { position: sticky; right: 0; background: var(--card); }
+    .k-table tr:hover td.k-act { background: var(--card2); }
+    .k-act .btn, .k-more { vertical-align: middle; }
+    .k-more { display: inline-block; }
+    .k-more summary { list-style: none; } .k-more summary::-webkit-details-marker { display: none; }
+    .k-menu { display: inline-flex; gap: 4px; margin-left: 4px; }
+    .ra-pill { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 600; padding: 3px 8px; border-radius: 4px; white-space: nowrap; color: var(--text-muted); }
+    .ra-pill.ra-good { color: var(--green); background: var(--green-dim); }
+    .ra-pill.ra-ok   { color: var(--amber); background: var(--amber-dim); }
+    .ra-pill.ra-bad  { color: var(--red);   background: var(--red-dim); }
+    /* Mobil: Kandidaten als Karten statt 10 Spalten quer */
+    @media (max-width: 600px) {
+      .k-wrap { padding: 0; background: none; border: 0; overflow: visible; }
+      .k-table thead { display: none; }
+      .k-table, .k-table tbody { display: block; }
+      .k-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+      .k-table td { display: block; padding: 0; border: 0; position: static !important; background: none !important; }
+      .k-table td[data-label]::before { content: attr(data-label); display: block; font-size: 10px; letter-spacing: .5px; text-transform: uppercase; color: var(--text-muted); }
+      .k-table td:first-child { grid-column: 1 / -1; font-size: 15px; }
+      .k-table td:first-child::before { display: none; }
+      .k-table td.k-act { grid-column: 1 / -1; text-align: left; white-space: normal; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; box-shadow: none; }
+      .k-more[open] { display: inline-flex; align-items: center; }
+      .k-table td.k-act .btn { min-height: 40px; }
+    }
+    /* Toast-Aktionen */
+    .toast { display: flex; align-items: center; gap: 12px; }
+    .toast-act { background: rgba(13,15,20,.15); border: 0; border-radius: 4px; padding: 3px 8px; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+    .toast-x { background: none; border: 0; font-size: 16px; line-height: 1; color: inherit; cursor: pointer; margin-left: auto; padding: 0 2px; }
     /* Mobil: Verlaufsrand rechts zeigt, dass die Reiterleiste weitergeht */
     @media (max-width: 600px) {
       .tab-nav { padding: 0 8px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
@@ -246,9 +316,6 @@
     .th-grid { display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px; }
     .th-ctl { display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px; }
     .th-ctl select { width:auto; }
-    .th-seg { display:inline-flex;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden; }
-    .th-seg button { background:none;border:0;color:var(--text-muted);font:inherit;font-size:12px;padding:7px 12px;cursor:pointer; }
-    .th-seg button.on { background:var(--accent-dim);color:var(--accent); }
     .th-fig { position:relative;height:min(58vh,500px);min-height:320px; }
     .th-fig svg { position:absolute;inset:0;width:100%;height:100%; }
     .th-fig text { font:12px 'DM Sans',sans-serif;fill:var(--text);paint-order:stroke;stroke:var(--card);stroke-width:4px; }
@@ -609,13 +676,35 @@ function monthLabel(k) {
   return new Date(+y, +m - 1).toLocaleDateString('de-DE', { month: 'short', year: 'numeric' });
 }
 
-function showToast(msg, type = 'info') {
+// 4.12.2026: Fehler bleiben 6 s statt 3,2 s und sind wegklickbar; optional eine Aktion
+// (z. B. „Rückgängig“), dann 8 s Zeit.
+function showToast(msg, type = 'info', action = null) {
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.textContent = msg;
+  const txt = document.createElement('span');
+  txt.textContent = msg;
+  el.appendChild(txt);
+  if (action) {
+    const b = document.createElement('button');
+    b.className = 'toast-act'; b.textContent = action.label;
+    b.onclick = () => { el.remove(); action.fn(); };
+    el.appendChild(b);
+  }
+  if (type === 'error' || action) {
+    const x = document.createElement('button');
+    x.className = 'toast-x'; x.textContent = '×'; x.setAttribute('aria-label', 'Schließen');
+    x.onclick = () => el.remove();
+    el.appendChild(x);
+  }
   document.getElementById('toast-container').appendChild(el);
-  setTimeout(() => el.remove(), 3200);
+  setTimeout(() => el.remove(), action ? 8000 : type === 'error' ? 6000 : 3200);
 }
+
+// Knöpfe in Leerzuständen: data-goto="<tab>" wechselt den Reiter
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-goto]');
+  if (g) activateTab(g.dataset.goto);
+});
 
 function openModal(id)  { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
@@ -728,6 +817,8 @@ const EDGE_CRITERIA = [
 // messen: ein 7/7 ist nur in einem starken Tape ueberhaupt druckbar. Die Aufteilung macht
 // das sichtbar — "5/7" kann 4+1 (starke Aktie, schwaches Tape) oder 2+3 sein.
 const EDGE_SPLIT = 4;
+// Edge-Schwelle: ab 4 Kriterien Standard, darunter Pilot (Daniel 4.12.2026 bestätigt).
+const EDGE_SCHWELLE = 4;
 
 let calcState = { edgeCount: 0, edgeStock: 0, edgeMarket: 0, ticker: '', limit: 0, stopp: 0, shares: 0, riskEur: 0,
   entry: 0, lod: 0, riskPerShare: 0, posSize: 0, oneR: 0, fomo: false, depot: 0, riskStufe: 0.5,
@@ -751,18 +842,27 @@ function initCalc() {
       <div>
         <div class="card calc-section">
           <div class="card-title">Basis</div>
-          <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+          <div class="calc-basis">
             <div class="field"><label>Ticker</label><input type="text" id="c-ticker" placeholder="AAPL" style="text-transform:uppercase"></div>
-            <div class="field"><label>Depot (€)</label><input type="number" id="c-depot" placeholder="50000"></div>
-            <div class="field"><label>Risiko-Stufe</label>
-              <select id="c-risk"><option value="0.25">0,25%</option><option value="0.5" selected>0,50%</option><option value="0.75">0,75%</option></select>
+            <div class="calc-seg-wrap"><label class="calc-mini-label">Entry-Methode</label>
+              <span class="seg" id="c-mode-seg"><button type="button" data-mode="tages">Tages-Trigger</button><button type="button" data-mode="10min">1. 10-Min-Bar</button></span>
             </div>
-            <div class="field"><label>Max. Position (% Depot)</label><input type="number" id="c-poscap" value="25" step="1" min="1" max="100"></div>
           </div>
+          <!-- Selten geaenderte Einstellungen, eingeklappt (4.12.2026) -->
+          <details class="calc-settings" id="c-settings">
+            <summary><span id="c-settings-sum">Depot · Risiko · Kapitalgrenze</span> <span class="calc-edit-link">ändern</span></summary>
+            <div class="grid-3 mt-12">
+              <div class="field"><label>Depot (€)</label><input type="number" id="c-depot" placeholder="50000"></div>
+              <div class="field"><label>Risiko-Stufe</label>
+                <select id="c-risk"><option value="0.25">0,25%</option><option value="0.5" selected>0,50%</option><option value="0.75">0,75%</option></select>
+              </div>
+              <div class="field"><label>Max. Position (% Depot)</label><input type="number" id="c-poscap" value="25" step="1" min="1" max="100"></div>
+            </div>
+          </details>
         </div>
 
-        <div class="card calc-section" id="quick-card">
-          <div class="card-title">Schnell-Modus · 1. 10-Min-Bar (ab 15:40 MEZ)</div>
+        <div class="card calc-section" id="quick-card" style="display:none">
+          <div class="card-title">1. 10-Min-Bar (ab 15:40 MEZ)</div>
           <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
             <div class="field"><label title="Hoch der gestrigen Tageskerze — Entry liegt nie darunter">Vortageshoch (Untergrenze)</label><input type="number" id="q-trig" step="0.01" placeholder="Hoch von gestern"></div>
             <div class="field"><label>Hoch 1. Bar</label><input type="number" id="q-h" step="0.01" inputmode="decimal"></div>
@@ -812,7 +912,7 @@ function initCalc() {
             <span class="text-muted" style="font-size:12px">Aktie <strong id="edge-split-stock">0</strong>/4 · Tape <strong id="edge-split-market">0</strong>/3</span>
             <span class="text-muted" style="margin-left:16px">Multiplikator:</span>
             <select id="c-edge-multi" style="width:auto">
-              <option value="0.5">50% (Probier)</option>
+              <option value="0.5">50% (Pilot)</option>
               <option value="1" selected>100% (Standard)</option>
               <option value="1.25">125% (Conviction — Begründung nötig)</option>
             </select>
@@ -859,7 +959,9 @@ function initCalc() {
           <div class="field mt-12"><label>Setup-Notiz — worauf stützt sich <strong>deine</strong> Einschätzung?</label>
             <textarea id="c-setup-notiz" rows="2" placeholder="z.B. VCP zweite Kontraktion halb so tief wie die erste, OBV neues Hoch vor dem Preis, Peers ohne eigene Zahlen mitgelaufen..."></textarea>
           </div>
-          <div class="grid-3 mt-12" style="border-top:1px solid var(--border);padding-top:12px">
+          <details class="calc-settings mt-12" id="c-bewertung" style="border-top:1px solid var(--border);padding-top:12px">
+            <summary><span>Bewertung durch Claude</span> <span class="calc-edit-link" id="c-bewertung-sum">—</span></summary>
+          <div class="grid-3 mt-12">
             <div class="field"><label>Claude-Vorschlag</label>
               <select id="c-setup-claude">
                 <option value="" selected>—</option><option value="A">A</option><option value="B">B</option><option value="C">C</option>
@@ -874,6 +976,7 @@ function initCalc() {
               <select id="c-regime-abzug"><option value="false" selected>Nein</option><option value="true">Ja</option></select>
             </div>
           </div>
+          </details>
           <div class="grid-2 mt-12">
             <div class="field"><label>Trail-Modus</label>
               <select id="c-modus">
@@ -903,27 +1006,33 @@ function initCalc() {
         <div class="checks-list" id="checks-list"></div>
         <div id="r-risk-atr" style="margin:8px 0 4px;text-align:center;font-family:'DM Mono',monospace;font-size:13px;color:var(--text-muted)"></div>
         <div id="calc-edit-hint" style="display:none;padding:8px 10px;border-radius:var(--radius-sm);background:var(--accent-dim);color:var(--accent);font-size:12px;margin-bottom:8px"></div>
-        <div class="btn-row" style="flex-direction:column;gap:6px">
-          <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:2px">
-            <label for="c-start-et" style="font-size:11px;color:var(--text-muted)">Kauf gültig ab — <strong>US-Zeit (New York, ET)</strong>, leer = sofort ab Open</label>
-            <div style="display:flex;gap:6px">
-              <input id="c-start-et" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM US-Zeit (ET), z. B. 09:40" style="flex:1">
-              <button type="button" class="btn btn-ghost" data-start-et="09:40" title="Open + 10 Min">+10′</button>
-              <button type="button" class="btn btn-ghost" data-start-et="10:00" title="Open + 30 Min">+30′</button>
-            </div>
-            <div id="c-start-hint" class="text-muted" style="font-size:11px">Open 09:30 ET · ohne Startzeit ist der Kauf ab Börseneröffnung aktiv</div>
-          </div>
-          <button class="btn btn-success w-full" id="btn-tws">An TWS senden (nicht übermittelt)</button>
-          <div id="tws-status" class="text-muted" style="font-size:11px;text-align:center;margin-bottom:4px">Brücke: —</div>
-          <button class="btn btn-ghost w-full" id="btn-kandidat">Zu Kandidaten</button>
+        <!-- Knopf-Hierarchie (4.12.2026): Kandidat speichern primaer, Order an TWS eigener Block,
+             Direkt-als-Position und Pass als Textlinks -->
+        <div class="calc-actions">
+          <button class="btn btn-primary w-full" id="btn-kandidat">Zu Kandidaten</button>
           <button class="btn btn-ghost w-full" id="btn-kandidat-cancel" style="display:none">Bearbeiten abbrechen</button>
-          <div style="display:flex;gap:6px" id="calc-trade-row">
-            <button class="btn btn-primary" id="btn-trade" style="flex:1" title="Ohne Umweg über die Kandidaten als offene Position speichern">Direkt als Position</button>
-            <button class="btn btn-ghost" id="btn-pass" style="flex:1">Pass</button>
+        </div>
+        <hr class="divider">
+        <div class="card-title">Order an TWS</div>
+        <div class="calc-order">
+          <label for="c-start-et" class="calc-mini-label">Kauf gültig ab — <strong>US-Zeit (New York, ET)</strong>, leer = sofort ab Open</label>
+          <div class="calc-start-row">
+            <input id="c-start-et" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM, z. B. 09:40">
+            <button type="button" class="btn btn-ghost btn-sm" data-start-et="09:40" title="Open + 10 Min">+10′</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-start-et="10:00" title="Open + 30 Min">+30′</button>
           </div>
+          <div id="c-start-hint" class="text-muted" style="font-size:11px">Open 09:30 ET · ohne Startzeit ist der Kauf ab Börseneröffnung aktiv</div>
+          <button class="btn btn-success w-full" id="btn-tws" disabled>An TWS senden (nicht übermittelt)</button>
+          <div id="tws-status" class="text-muted" style="font-size:11px;text-align:center">Brücke wird geprüft…</div>
+        </div>
+        <div class="calc-links" id="calc-trade-row">
+          <button class="link-btn" id="btn-trade" title="Ohne Umweg über die Kandidaten als offene Position speichern">Direkt als Position erfassen</button>
+          <span class="text-muted">·</span>
+          <button class="link-btn" id="btn-pass">Als Pass speichern</button>
         </div>
       </div>
-    </div>`;
+    </div>
+    <button type="button" class="calc-mbar" id="calc-mbar" title="Zum Ergebnis">—</button>`;
 
   // Bind events
   // Depot-Wert aus localStorage vorausfüllen
@@ -973,7 +1082,48 @@ function initCalc() {
   document.getElementById('btn-pass').addEventListener('click', savePass);
   document.getElementById('btn-kandidat').addEventListener('click', saveKandidat);
   document.getElementById('btn-kandidat-cancel').addEventListener('click', exitCalcEditMode);
+
+  // Entry-Methode: Tages-Trigger oder 1. 10-Min-Bar (4.12.2026). Zuletzt gewaehlte merken.
+  document.querySelectorAll('#c-mode-seg button').forEach(b =>
+    b.addEventListener('click', () => setEntryMode(b.dataset.mode, true)));
+  setEntryMode(localStorage.getItem('tt_entry_mode') || 'tages', false);
+
+  // Bewertung durch Claude: Kurzfassung im eingeklappten Kopf
+  ['c-setup-claude','c-setup-basis','c-regime-abzug'].forEach(id =>
+    document.getElementById(id).addEventListener('change', updateBewertungSum));
+  document.getElementById('calc-mbar').addEventListener('click', () =>
+    document.querySelector('#tab-calc .result-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+
   applyCalcEditMode();
+  updateBewertungSum();
+  recalc();
+  if (!(parseFloat(document.getElementById('c-depot').value) > 0)) document.getElementById('c-settings').open = true;
+}
+
+// Zeigt den Block „1. 10-Min-Bar“ nur in diesem Modus. Beim Wechsel auf Tages-Trigger werden
+// die Bar-Werte geleert, damit sie den Entry nicht unbemerkt weiter bestimmen.
+function setEntryMode(mode, byUser) {
+  const card = document.getElementById('quick-card');
+  if (!card) return;
+  document.querySelectorAll('#c-mode-seg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  card.style.display = mode === '10min' ? '' : 'none';
+  if (byUser) {
+    localStorage.setItem('tt_entry_mode', mode);
+    if (mode === 'tages') {
+      ['q-trig','q-h','q-l','q-c'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      calcState.quick = null;
+      recalc();
+    }
+  }
+}
+
+function updateBewertungSum() {
+  const v = id => document.getElementById(id)?.value || '';
+  const el = document.getElementById('c-bewertung-sum');
+  if (!el) return;
+  const c = v('c-setup-claude'), b = v('c-setup-basis'), r = v('c-regime-abzug') === 'true';
+  el.textContent = c ? `Claude ${c}${b ? ` (Basis ${b})` : ''}${r ? ' · Regime-Abzug' : ''}` : 'nicht eingetragen';
+  if (c || b || r) document.getElementById('c-bewertung').open = true;
 }
 
 // Zaehlt die angehakten Kriterien, teilt sie in Aktie/Tape und aktualisiert die Anzeige.
@@ -1033,8 +1183,6 @@ function applyCalcEditMode() {
   const trades  = document.getElementById('calc-trade-row');
   if (!btn) return;
   btn.textContent = editing ? 'Kandidat aktualisieren' : 'Zu Kandidaten';
-  btn.classList.toggle('btn-primary', editing);
-  btn.classList.toggle('btn-ghost',  !editing);
   if (cancel) cancel.style.display = editing ? '' : 'none';
   // "Trade erfassen"/"Passed" wuerden einen NEUEN Datensatz aus calcState bauen und nicht den
   // bearbeiteten Kandidaten betreffen — im Editiermodus deshalb ausgeblendet.
@@ -1097,6 +1245,9 @@ async function checkBridge() {
     calcState.bridgeMode = null;
     el.textContent = 'Brücke nicht erreichbar (Autostart? ibkr_bridge/start.sh)';
   }
+  // 4.12.2026: Knopf nur aktiv, wenn TWS erreichbar ist (vorher leuchtete er immer gruen)
+  const tb = document.getElementById('btn-tws');
+  if (tb) { tb.disabled = !calcState.bridgeMode; tb.title = calcState.bridgeMode ? '' : el.textContent; }
 }
 // Status alle 30 s auffrischen, solange der Rechner offen ist (TWS kann zwischen Paper/Live wechseln).
 setInterval(() => { if (document.getElementById('tws-status')?.offsetParent) checkBridge(); }, 30000);
@@ -1182,6 +1333,7 @@ function loadKandidatIntoCalc(k) {
   set('q-trig',  k.trigger_tages ?? k.entry_trigger ?? '');
   ['q-h','q-l','q-c'].forEach(id => set(id, k.bar1?.[id.slice(2)] ?? ''));
   calcState.quick = k.bar1 || null;
+  setEntryMode(k.bar1 || k.entry_methode === '10min' ? '10min' : 'tages', false);
   set('c-lod',   k.lod ?? '');
   set('c-atr',   k.atr_pct || '');
   set('c-dvol',  k.dollar_vol_m ?? '');
@@ -1195,6 +1347,7 @@ function loadKandidatIntoCalc(k) {
   set('c-regime-abzug',  k.regime_abzug ? 'true' : 'false');
   set('c-fomo',  k.fomo ? 'true' : 'false');
   set('c-modus', k.modus || '');
+  updateBewertungSum();
 
   // Puffer: seit 14.8. gespeichert, davor aus Trigger/Limit bzw. LOD/Stopp zurueckgerechnet.
   const limitPuffer = k.limit_puffer ?? (k.entry_trigger > 0 && k.entry > 0
@@ -1311,6 +1464,10 @@ function recalc() {
   Object.assign(calcState, { riskPct, riskAtr });
 
   // Checks
+  // 4.12.2026: Edge-Check auf die Schwelle 4 angeglichen (vorher >= 5, widersprach dem
+  // Hinweis „Schwelle erfuellt“ ab 4). Solange noch nichts eingegeben ist, bleiben die
+  // Preis-Checks grau statt rot.
+  const leer = !(entry > 0) && !(lod > 0);
   const checks = [
     { pass: entry > 0,                                                                    label: 'Entry-Kurs eingegeben' },
     { pass: stopp > 0,                                                                    label: 'Stopp definiert' },
@@ -1320,17 +1477,26 @@ function recalc() {
       label: `Risiko/Stück < 8% ${riskPerShare > 0 && entry > 0 ? '('+fmt(riskPerShare/entry*100,1)+'%)' : ''}` },
     { pass: depot > 0 && posSize > 0 && posSize/depot <= posCap/100 + 1e-9,
       label: `Position ≤ ${fmt(posCap,0)}% Depot ${posSize > 0 && depot > 0 ? '('+fmt(posSize/depot*100,1)+'%)' : ''}` },
-    { pass: calcState.edgeCount >= 5, warn: calcState.edgeCount >= 3 && calcState.edgeCount < 5,
-      label: `Edge Count ≥ 5 (${calcState.edgeCount})` },
+    { pass: calcState.edgeCount >= EDGE_SCHWELLE, warn: calcState.edgeCount >= 1 && calcState.edgeCount < EDGE_SCHWELLE,
+      label: `Edge Count ≥ ${EDGE_SCHWELLE} (${calcState.edgeCount})${calcState.edgeCount >= 1 && calcState.edgeCount < EDGE_SCHWELLE ? ' · Pilot' : ''}`, idle: calcState.edgeCount === 0 },
     ...(atr > 0 ? [{ pass: atr >= 2, warn: atr >= 1 && atr < 2, label: `ATR% ≥ 2% (${fmt(atr,2)}%)` }] : []),
     { pass: riskStufe <= 0.5, warn: riskStufe === 0.75, label: `Risiko-Stufe angemessen (${fmt(riskStufe,2)}%)` },
   ];
 
-  document.getElementById('checks-list').innerHTML = checks.map(c => `
-    <div class="check-item">
-      <div class="check-dot ${c.pass ? 'pass' : c.warn ? 'warn' : 'fail'}"></div>
-      <span style="color:${c.pass ? 'var(--green)' : c.warn ? 'var(--amber)' : 'var(--red)'}">${c.label}</span>
-    </div>`).join('');
+  checks.forEach((c, i) => { if (leer && i < 5 && !c.pass) c.idle = true; });
+  document.getElementById('checks-list').innerHTML = checks.map(c => {
+    const st = c.pass ? 'pass' : c.idle ? 'idle' : c.warn ? 'warn' : 'fail';
+    const col = { pass: 'var(--green)', idle: 'var(--text-muted)', warn: 'var(--amber)', fail: 'var(--red)' }[st];
+    return `<div class="check-item"><div class="check-dot ${st}"></div><span style="color:${col}">${c.label}</span></div>`;
+  }).join('');
+
+  // Kurzfassung der Einstellungen und mobile Ergebniszeile
+  const sum = document.getElementById('c-settings-sum');
+  if (sum) sum.textContent = `Depot ${depot > 0 ? fmt(depot, 0) + ' €' : '—'} · Risiko ${fmt(riskStufe, 2)}% · max. ${fmt(posCap, 0)}% je Position`;
+  const mbar = document.getElementById('calc-mbar');
+  if (mbar) mbar.textContent = shares > 0
+    ? `${shares} Stk. · Risiko ${fmt(capped ? riskEurEff : riskEur)} €${riskAtr > 0 ? ' · R/ATR ' + fmt(riskAtr, 2) : ''}${capped ? ' · Kapitalgrenze' : ''}`
+    : 'Entry und Stopp eingeben';
 }
 
 // Ø Dollar-Volumen 20d in Mio. $ (seit 14.11.2026). Leer = null, nicht 0 —
@@ -1521,7 +1687,7 @@ function initKandidaten() {
   document.getElementById('tab-kandidaten').innerHTML = `
     <div class="section-header">
       <span class="section-title">Kandidaten</span>
-      <span class="text-muted">Risk/ATR = ATR% ÷ Stopp% — größer ist besser · Minimum 1 · ≥2 ★ · ≥3 ★★ · &lt;1 kein Trade</span>
+      <span class="text-muted">Risk/ATR = ATR% ÷ Stopp% · Minimum 1 · ≥2 ★ · ≥3 ★★ · blass = unter der Schwelle</span>
     </div>
     <div id="kandidaten-list"></div>`;
   renderKandidaten();
@@ -1544,69 +1710,64 @@ function renderKandidaten() {
     .sort((a,b) => (riskAtrKanonisch(b) || 0) - (riskAtrKanonisch(a) || 0)); // beste (= groesste) zuerst
 
   if (!all.length) {
-    list.innerHTML = `<div class="empty-state"><p>Keine Kandidaten — im Rechner "Zu Kandidaten" klicken</p></div>`;
+    list.innerHTML = `<div class="empty-state"><p>Keine Kandidaten.</p>
+      <p class="mt-8">Ein Setup im Rechner durchrechnen und „Zu Kandidaten“ klicken.</p>
+      <button class="btn btn-ghost btn-sm mt-12" data-goto="calc">Rechner öffnen</button></div>`;
     return;
   }
 
+  // 4.12.2026 (A3): weniger Spalten, Aktionen Erfassen · Bearbeiten · ⋯ (Pass, Löschen).
+  // Limit, Pos.-Größe und ATR% stehen als Zweitzeile bzw. Tooltip. Unter der Schwelle
+  // (Edge < 4 oder Risk/ATR < 1) wird die Zeile blass — die Auswahl bleibt bei Daniel.
+  const heute = new Date().toISOString().split('T')[0];
   list.innerHTML = `
-    <div class="card" style="overflow-x:auto">
-      <table>
+    <div class="card k-wrap">
+      <table class="k-table">
         <thead><tr>
           <th>Ticker</th>
-          <th>Datum</th>
-          <th>Grad</th>
-          <th>Trigger</th>
-          <th>Limit</th>
-          <th>Stopp</th>
-          <th>Stück</th>
-          <th>Pos. Größe</th>
-          <th>Risiko € (%)</th>
-          <th>ATR%</th>
-          <th style="min-width:90px">Risk/ATR</th>
+          <th>Risk/ATR</th>
           <th>Edge</th>
+          <th>Trigger</th>
+          <th>Stopp · Risiko</th>
+          <th>Stück</th>
+          <th>Alter</th>
           <th>Theme</th>
           <th></th>
         </tr></thead>
         <tbody>
           ${all.map(k => {
             const ra = riskAtrKanonisch(k);
-            const raColor = !ra ? 'var(--text-muted)'
-              : ra >= 2 ? 'var(--green)'
-              : ra >= 1 ? 'var(--amber)'
-              : 'var(--red)';
-            const raBg = !ra ? ''
-              : ra >= 2 ? 'background:var(--green-dim)'
-              : ra >= 1 ? 'background:var(--amber-dim)'
-              : 'background:var(--red-dim)';
+            const raCls = !ra ? '' : ra >= 2 ? 'ra-good' : ra >= 1 ? 'ra-ok' : 'ra-bad';
             const raLabel = !ra ? '—'
               : ra >= 3 ? `${fmt(ra,2)} ★★`
               : ra >= 2 ? `${fmt(ra,2)} ★`
               : ra >= 1 ? fmt(ra,2)
               : `${fmt(ra,2)} ✗`;
-            return `<tr>
-              <td><strong class="text-mono">${k.ticker}</strong>${k.fomo ? ' <span class="badge badge-amber" style="font-size:9px">FOMO</span>' : ''}</td>
-              <td>${fmtDate(k.datum)}</td>
-              <td>${k.setup_grad ? `<span class="badge badge-blue">${k.setup_grad}</span>` : '—'}</td>
-              <td class="mono">${k.entry_trigger ? fmt(k.entry_trigger) + ' €' : '—'}</td>
-              <td class="mono">${fmt(k.entry)} €</td>
-              <td class="mono" style="color:var(--red)">${fmt(k.stopp_hard)} €</td>
-              <td class="mono">${k.aktien || '—'}</td>
-              <td class="mono">${k.pos_groesse ? fmt(k.pos_groesse)+' €' : '—'}</td>
-              <td class="mono" style="color:var(--amber)">${fmt(k.risk_eur)} € <span style="color:var(--text-muted);font-size:11px">(${k.risk_share_pct ? fmt(k.risk_share_pct,2)+'%' : '—'})</span></td>
-              <td class="mono">${k.atr_pct ? fmt(k.atr_pct,2)+'%' : '—'}</td>
-              <td style="text-align:center">
-                <span style="font-family:'DM Mono',monospace;font-size:13px;font-weight:600;color:${raColor};padding:3px 8px;border-radius:4px;${raBg}">${raLabel}</span>
-              </td>
-              <td class="mono">${k.edge_count}/7</td>
-              <td>${k.theme ? `<span class="badge badge-gray">${k.theme}</span>` : '—'}</td>
-              <td>
-                <div style="display:flex;gap:4px;white-space:nowrap">
-                  <button class="btn btn-ghost btn-sm btn-k-ibkr"  data-id="${k.id}" title="In den Rechner laden und an TWS senden">Order →</button>
-                  <button class="btn btn-primary btn-sm btn-k-trade" data-id="${k.id}" title="Als offene Position erfassen">Erfassen</button>
-                  <button class="btn btn-ghost btn-sm btn-k-edit"  data-id="${k.id}" title="Bearbeiten">✎</button>
-                  <button class="btn btn-ghost btn-sm btn-k-pass"  data-id="${k.id}" title="Als Pass speichern">Pass</button>
-                  <button class="btn btn-ghost btn-sm btn-k-del"   data-id="${k.id}" title="Löschen" style="color:var(--red)">✕</button>
-                </div>
+            const edges = Array.isArray(k.edges) && k.edges.length === EDGE_CRITERIA.length ? k.edges : null;
+            const eStock = edges ? edges.slice(0, EDGE_SPLIT).filter(Boolean).length : null;
+            const eTape  = edges ? edges.slice(EDGE_SPLIT).filter(Boolean).length : null;
+            const edgeTxt = edges ? `${eStock}+${eTape}` : `${k.edge_count ?? '—'}/7`;
+            const edgeTip = edges ? `Aktie ${eStock}/${EDGE_SPLIT} · Tape ${eTape}/${EDGE_CRITERIA.length - EDGE_SPLIT} · gesamt ${eStock + eTape}/7` : 'Einzel-Edges nicht gespeichert';
+            const unter = (k.edge_count || 0) < EDGE_SCHWELLE || (ra > 0 && ra < 1);
+            const alter = tradingDaysBetween(k.datum, heute);
+            const themeKurz = (k.theme || '').split(/\s*[\/(]/)[0].trim();
+            return `<tr class="${unter ? 'k-unter' : ''}" ${unter ? 'title="Unter der Schwelle: Edge < 4 oder Risk/ATR < 1"' : ''}>
+              <td data-label="Ticker"><strong class="text-mono">${k.ticker}</strong>${k.setup_grad ? ` <span class="badge badge-gray">${k.setup_grad}</span>` : ''}${k.fomo ? ' <span class="badge badge-amber">FOMO</span>' : ''}</td>
+              <td data-label="Risk/ATR" title="${k.atr_pct ? 'ATR ' + fmt(k.atr_pct,2) + '%' : 'ATR% fehlt'}"><span class="ra-pill ${raCls}">${raLabel}</span></td>
+              <td data-label="Edge" class="mono" title="${edgeTip}">${edgeTxt}</td>
+              <td data-label="Trigger" class="mono" title="Limit ${fmt(k.entry)} €">${k.entry_trigger ? fmt(k.entry_trigger) + ' €' : fmt(k.entry) + ' €'}</td>
+              <td data-label="Stopp · Risiko" class="mono">${fmt(k.stopp_hard)} €<span class="k-sub">${k.risk_share_pct ? '−' + fmt(k.risk_share_pct,2) + '% · ' : ''}${fmt(k.risk_eur)} €</span></td>
+              <td data-label="Stück" class="mono">${k.aktien || '—'}<span class="k-sub">${k.pos_groesse ? fmt(k.pos_groesse,0) + ' €' : ''}</span></td>
+              <td data-label="Alter" title="angelegt ${fmtDate(k.datum)}">${alter == null ? '—' : alter === 0 ? 'heute' : alter + ' HT'}</td>
+              <td data-label="Theme">${themeKurz ? `<span class="badge badge-gray k-theme" title="${(k.theme || '').replace(/"/g, '&quot;')}">${themeKurz}</span>` : '—'}</td>
+              <td class="k-act">
+                <button class="btn btn-primary btn-sm btn-k-trade" data-id="${k.id}" title="Als offene Position erfassen">Erfassen</button>
+                <button class="btn btn-ghost btn-sm btn-k-edit" data-id="${k.id}" title="In den Rechner laden — dort auch „An TWS senden“">Bearbeiten</button>
+                <details class="k-more"><summary class="btn btn-ghost btn-sm" title="Weitere Aktionen">⋯</summary>
+                  <span class="k-menu">
+                    <button class="btn btn-ghost btn-sm btn-k-pass" data-id="${k.id}">Pass</button>
+                    <button class="btn btn-ghost btn-sm btn-k-del" data-id="${k.id}" style="color:var(--red)">Löschen</button>
+                  </span></details>
               </td>
             </tr>`;
           }).join('')}
@@ -1696,25 +1857,6 @@ function renderKandidaten() {
     });
   });
 
-  // Order → (16.11.2026): laedt den Kandidaten wie „Bearbeiten“ in den Rechner und springt
-  // zum Knopf „An TWS senden“. Ersetzt den frueheren QR-/Deep-Link-Reiter (funktionierte nicht).
-  list.querySelectorAll('.btn-k-ibkr').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const k = LS.get(KEY_KANDIDATEN).find(x => x.id === btn.dataset.id);
-      if (!k) return;
-      calcEditId = k.id;
-      initialized['calc'] = false;
-      document.querySelector('[data-tab="calc"]').click();
-      loadKandidatIntoCalc(k);
-      const b = document.getElementById('btn-tws');
-      if (b) {
-        b.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        b.style.boxShadow = '0 0 0 3px var(--green)';
-        setTimeout(() => { b.style.boxShadow = ''; }, 2500);
-      }
-    });
-  });
-
   // Pass
   list.querySelectorAll('.btn-k-pass').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1751,13 +1893,22 @@ function renderKandidaten() {
   });
 
   // Löschen
+  // 4.12.2026: Löschen mit Rückgängig (vorher sofort und endgültig, ohne Rückfrage)
   list.querySelectorAll('.btn-k-del').forEach(btn => {
     btn.addEventListener('click', () => {
       const delId = btn.dataset.id;
-      const all = LS.get(KEY_KANDIDATEN).filter(x => x.id !== delId);
-      LS.set(KEY_KANDIDATEN, all);
+      const weg = LS.get(KEY_KANDIDATEN).find(x => x.id === delId);
+      if (!weg) return;
+      LS.set(KEY_KANDIDATEN, LS.get(KEY_KANDIDATEN).filter(x => x.id !== delId));
       deleteFromFirestore('kandidaten', delId);
       renderKandidaten();
+      showToast(`${weg.ticker} gelöscht`, 'info', { label: 'Rückgängig', fn: () => {
+        const all = LS.get(KEY_KANDIDATEN);
+        if (!all.some(x => x.id === delId)) { all.push(weg); LS.set(KEY_KANDIDATEN, all); }
+        saveToFirestore('kandidaten', weg);
+        renderKandidaten();
+        showToast(`${weg.ticker} wiederhergestellt`, 'success');
+      } });
     });
   });
 }
