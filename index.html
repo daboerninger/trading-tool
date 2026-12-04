@@ -198,8 +198,9 @@
     .j-row .j-caret { display: inline-block; width: 12px; color: var(--text-muted); transition: transform .15s; }
     .j-row.open .j-caret { transform: rotate(90deg); }
     .j-detail td { background: var(--bg); padding: 14px 16px; white-space: normal; }
-    .j-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 18px; margin-bottom: 12px; }
+    .j-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px 18px; margin-bottom: 12px; }
     .j-grid div { font-size: 12px; } .j-grid span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); margin-bottom: 2px; }
+    .j-detail-in { position: sticky; left: 16px; max-width: min(900px, calc(100vw - 90px)); }
     .j-detail textarea { width: 100%; min-height: 54px; font-size: 12px; }
     .wartung { margin-top: 28px; font-size: 12px; color: var(--text-muted); }
     .wartung summary { cursor: pointer; }
@@ -2412,9 +2413,9 @@ function tradeDetail(t) {
   const tv = (t.teilverkäufe || []).map(x => `${fmtDate(x.datum)}: ${x.shares} Stk @ ${fmt(x.kurs)} €`).join(' · ');
   if (tv) f.push(['Teilverkäufe', tv]);
   if (t.edge_multi_grund) f.push(['Begründung 125 %', escHtml(t.edge_multi_grund)]);
-  return `<div class="j-grid">${f.map(([l, v]) => `<div><span>${l}</span>${v}</div>`).join('')}</div>
+  return `<div class="j-detail-in"><div class="j-grid">${f.map(([l, v]) => `<div><span>${l}</span>${v}</div>`).join('')}</div>
     <div class="field"><label>Lernpunkt</label>
-    <textarea class="j-lern" data-id="${t.id}" placeholder="Was nehme ich aus dem Trade mit?">${escHtml(t.lernpunkt)}</textarea></div>`;
+    <textarea class="j-lern" data-id="${t.id}" placeholder="Was nehme ich aus dem Trade mit?">${escHtml(t.lernpunkt)}</textarea></div></div>`;
 }
 
 function renderJournalTrades() {
