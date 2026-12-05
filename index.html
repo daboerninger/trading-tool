@@ -68,7 +68,7 @@
     /* Form */
     .field { display: flex; flex-direction: column; gap: 4px; }
     .field label { font-size: var(--fs-sm); font-weight: 500; color: var(--text-muted); letter-spacing: .5px; text-transform: uppercase; }
-    input[type=text], input[type=number], input[type=date], select, textarea {
+    input[type=text], input[type=search], input[type=number], input[type=date], select, textarea {
       background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text);
       font-family: 'DM Sans', sans-serif; font-size: var(--fs-md); padding: 8px 10px; outline: none; transition: border-color .15s; width: 100%;
     }
@@ -294,6 +294,8 @@
     .k-table th:first-child, .k-table td:first-child { position: sticky; left: 0; background: var(--card); z-index: 1; }
     .k-table tr:hover td:first-child { background: var(--card2); }
     .k-sub { display: block; font-size: var(--fs-sm); color: var(--text-muted); }
+    .th-golink { display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;background:var(--accent-dim);color:var(--accent);border:0;border-radius:4px;padding:2px 8px;font:inherit;font-family:'DM Sans',sans-serif;font-size:var(--fs-sm);font-weight:500;cursor:pointer; }
+    .th-golink:hover { text-decoration:underline; }
     .k-theme { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
     .k-unter td, .k-unter td strong { color: var(--text-muted); } .k-unter .ra-pill, .k-unter .badge { opacity: .55; }
     .k-table td:first-child { white-space: nowrap; }
@@ -351,6 +353,22 @@
     .th-sigk { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); } .th-sigk .stat-card { padding:12px 14px; } .th-sigk .stat-value { font-size:var(--fs-xl); }
     .th-more summary { cursor:pointer;color:var(--accent);font-size:var(--fs-base);margin:8px 0; }
     .th-dsub { margin:-8px 0 12px; }
+    .th-search { margin-bottom:16px;padding:12px 16px; }
+    /* Sprungziele unter der fixierten Kopfleiste (ca. 100 px) sichtbar halten */
+    .th-search, #th-dm, #th-sig, .th-admin { scroll-margin-top:112px; }
+    .th-sbox { position:relative; }
+    .th-sbox input { width:100%;padding-right:34px; }
+    .th-sbox kbd { position:absolute;right:10px;top:50%;transform:translateY(-50%);font-family:'DM Mono',monospace;font-size:var(--fs-sm);color:var(--text-muted);border:1px solid var(--border);border-radius:4px;padding:0 5px; }
+    .th-qres:not(:empty) { margin-top:10px; }
+    @media (hover: none) { .th-sbox kbd { display:none; } .th-sbox input { padding-right:10px; } }
+    .th-qrow { font-size:var(--fs-md);padding:4px 0;line-height:1.7; }
+    .th-qk { background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:3px; }
+    .th-qk.on { color:var(--amber); }
+    .th-qadd { display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:8px; }
+    .th-qadd select { width:auto;max-width:260px;padding:4px 8px;font-size:var(--fs-base); }
+    .th-tbl tr.th-hit td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
+    .th-tbl tr.th-miss td { opacity:.4; }
+    .th-tbl tr.th-mhit td { background:var(--amber-dim); }
     .th-pickbar { display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;min-height:30px; }
     .th-pk-list { font-family:'DM Mono',monospace;font-size:var(--fs-base);color:var(--text-dim);user-select:all;word-break:break-word; }
     .th-pk { display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap; }
@@ -638,6 +656,25 @@ async function deleteFromFirestore(col, id) {
   return syncTrack(deleteDoc(fsDoc(col, id)), 'Löschen');
 }
 
+// Ticker → [[Theme, Sub], …] aus settings/themes_config; Cache in localStorage
+function thStoreMembers(cfg) {
+  const m = {};
+  for (const [th, subs] of Object.entries(cfg?.themes || {}))
+    for (const [sub, b] of Object.entries(subs)) for (const t of b.t || []) (m[t] = m[t] || []).push([th, sub]);
+  try { localStorage.setItem('tt_th_members', JSON.stringify(m)); } catch (e) {}
+}
+function thChipFor(ticker, note) {
+  let m = {}; try { m = JSON.parse(localStorage.getItem('tt_th_members') || '{}'); } catch (e) {}
+  const xs = m[String(ticker || '').toUpperCase()];
+  if (!xs?.length) return '';
+  const tip = 'In Themes öffnen: ' + xs.map(([th, sb]) => `${sb} (${th})`).join(' · ') + (note ? ` — Notiz: ${note}` : '');
+  return `<button class="th-golink" data-thgo="${escAttr(ticker)}" title="${escAttr(tip)}">◆ ${escHtml(xs[0][1])}${xs.length > 1 ? ` +${xs.length - 1}` : ''}</button>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-thgo]');
+  if (b) { e.preventDefault(); thGoto(b.dataset.thgo); }
+});
+
 async function loadFromFirestore() {
   try {
     setBackupStatus('Lade Daten…');
@@ -658,6 +695,9 @@ async function loadFromFirestore() {
     // 4.12.2026: Kapitalgrenze wurde nur geschrieben, nie geladen — auf einem anderen Geraet galt wieder 25 %.
     const capSnap = await getDoc(doc(db, 'users', uid, 'settings', 'poscap'));
     if (capSnap.exists() && +capSnap.data().value > 0) localStorage.setItem('tt_poscap', capSnap.data().value);
+    // 5.12.2026: Korb-Zuordnung für den Querverweis in Kandidaten/Positionen (klein, nur Ticker-Listen)
+    const thCfgSnap = await getDoc(doc(db, 'users', uid, 'settings', 'themes_config'));
+    if (thCfgSnap.exists()) thStoreMembers(thCfgSnap.data());
     const notesSnap = await getDoc(doc(db, 'users', uid, 'settings', 'review_notes'));
     reviewNotes = (notesSnap.exists() && notesSnap.data().windows) ? notesSnap.data().windows : {};
     setBackupStatus('');
@@ -1849,7 +1889,7 @@ function renderKandidaten() {
               <td data-label="Stopp · Risiko" class="mono">${fmt(k.stopp_hard)} €<span class="k-sub">${k.risk_share_pct ? '−' + fmt(k.risk_share_pct,2) + '% · ' : ''}${fmt(k.risk_eur)} €</span></td>
               <td data-label="Stück" class="mono">${k.aktien || '—'}<span class="k-sub">${k.pos_groesse ? fmt(k.pos_groesse,0) + ' €' : ''}</span></td>
               <td data-label="Alter" title="angelegt ${fmtDate(k.datum)}">${alter == null ? '—' : alter === 0 ? 'heute' : alter + ' HT'}</td>
-              <td data-label="Theme">${themeKurz ? `<span class="badge badge-gray k-theme" title="${(k.theme || '').replace(/"/g, '&quot;')}">${themeKurz}</span>` : '—'}</td>
+              <td data-label="Theme">${thChipFor(k.ticker, k.theme) || (themeKurz ? `<span class="badge badge-gray k-theme" title="${(k.theme || '').replace(/"/g, '&quot;')}">${themeKurz}</span>` : '—')}</td>
               <td class="k-act">
                 <button class="btn btn-primary btn-sm btn-k-trade" data-id="${k.id}" title="Als offene Position erfassen">Erfassen</button>
                 <button class="btn btn-ghost btn-sm btn-k-edit" data-id="${k.id}" title="In den Rechner laden — dort auch „An TWS senden“">Bearbeiten</button>
@@ -2048,7 +2088,7 @@ function renderPositions() {
             <div class="position-ticker">${p.ticker}
               ${p.setup_grad ? `<span class="badge badge-gray">${p.setup_grad}</span>` : ''}
               ${p.modus ? `<span class="badge badge-gray" title="Trail-Modus">Modus ${p.modus}</span>` : ''}
-              ${themeKurz ? `<span class="badge badge-gray" title="${(p.theme || '').replace(/"/g, '&quot;')}">${themeKurz}</span>` : ''}
+              ${thChipFor(p.ticker, p.theme) || (themeKurz ? `<span class="badge badge-gray" title="${(p.theme || '').replace(/"/g, '&quot;')}">${themeKurz}</span>` : '')}
               ${p.fomo ? `<span class="badge badge-amber">FOMO</span>` : ''}</div>
             <div class="position-meta">
               <span>Kauf ${fmtDate(p.kaufdatum)}${ht != null ? ` · ${ht} HT` : ''}</span>
@@ -3167,6 +3207,7 @@ async function initThemes() {
     TH.status = st.exists() ? st.data() : null;
     TH.signals = sg.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.d.localeCompare(a.d) || a.sub.localeCompare(b.sub));
     TH.cfg = cf.exists() ? cf.data() : null;
+    if (TH.cfg) thStoreMembers(TH.cfg);
     TH.news = nw.exists() ? (nw.data().items || {}) : {};
     if (!snap.exists()) { el.innerHTML = '<div class="empty-state">Noch keine Daten. Im Terminal <code>Trading_Tool/themes/run.sh</code> ausführen.</div>'; return; }
     renderThemesPayload(snap.data());
@@ -3203,6 +3244,10 @@ function renderThemesPayload(P) {
       <div class="stat-card"><div class="stat-label">${thEsc(bs.sub)} · 1M</div><div class="stat-value ${thCls(bs.now.m)}">${thFmt(bs.now.m)} pp</div></div>
       <div class="stat-card"><div class="stat-label">Sub-Themes mit 1M &gt; QQQ</div><div class="stat-value">${nPos} / ${subs.length}</div></div>
       <div class="stat-card"><div class="stat-label">Neue Signale am ${thD(P.stand)}</div><div class="stat-value">${nNew}</div>${nNewRs ? `<span class="th-small">davon ${nNew === nNewRs ? 'alle' : nNewRs} Rückschau</span>` : ''}</div>
+    </div>
+    <div class="card th-search">
+      <div class="th-sbox"><input type="search" id="th-q" placeholder="Ticker oder Firma suchen, auch eine Liste: MRNA BE PRCH" autocomplete="off" spellcheck="false" aria-label="Ticker in den Körben suchen"><kbd>/</kbd></div>
+      <div id="th-qres" class="th-qres"></div>
     </div>
     <div class="th-grid">
       <div class="card">
@@ -3246,6 +3291,12 @@ function renderThemesPayload(P) {
   if (TH.ro) TH.ro.disconnect();
   TH.ro = new ResizeObserver(() => thDraw()); TH.ro.observe(sc);
   document.getElementById('th-run').onclick = thRunStart;
+  const q = document.getElementById('th-q');
+  q.value = TH.pendingQ ?? TH.q ?? ''; TH.pendingQ = null;
+  q.oninput = () => { clearTimeout(TH.qT); TH.qT = setTimeout(() => thSearch(q.value, true), 150); };
+  q.onkeydown = e => { if (e.key === 'Escape') { q.value = ''; thSearch('', false); q.blur(); } };
+  document.getElementById('th-qres').onclick = thQresClick;
+  TH.q = q.value; thSearchCompute(TH.q, !!TH.q);
   thRunPaint();
   thRender(); thSignals(); thAdmin();
 }
@@ -3302,6 +3353,7 @@ const thAt = (g, t) => g.hist.find(h => h.d === TH.P.dates[t]) || null;
 
 function thRender() {
   const P = TH.P, d = P.dates[TH.t];
+  thQresPaint();
   document.querySelectorAll('.th-seg button').forEach(b => b.classList.toggle('on', b.dataset.lv === TH.lv));
   document.getElementById('th-tmo').textContent = thD(d);
   const seit = P.groups.filter(g => g.seit).map(g => g.seit).sort()[0];
@@ -3330,12 +3382,14 @@ function thDraw() {
   s += `<line x1="${X(0)}" x2="${X(0)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--text-muted)" stroke-dasharray="3 3"/><line x1="${m.l}" x2="${W - m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--text-muted)" stroke-dasharray="3 3"/><text class="ax" x="${X(0) + 6}" y="${Y(0) - 6}">QQQ</text>`;
   const lead = [...pts].sort((a, b) => b.h[TH.y] - a.h[TH.y]).slice(0, small ? 3 : 6).map(p => thKey(p.g));
   if (TH.sel && !lead.includes(TH.sel)) lead.push(TH.sel);
+  if (TH.qTick) pts.filter(p => thHasHit(p.g)).forEach(p => { if (!lead.includes(thKey(p.g))) lead.push(thKey(p.g)); });
   const r = g => Math.max(4, Math.min(12, 2 + g.n * .8));
   pts.sort((a, b) => (thKey(a.g) === TH.sel) - (thKey(b.g) === TH.sel));
   s += pts.map(p => {
     const on = thKey(p.g) === TH.sel || (!TH.sel && lead[0] === thKey(p.g));
-    const op = .3 + .7 * (p.h.b50 ?? 0) / 100;
-    return `<circle data-k="${thEsc(thKey(p.g))}" cx="${X(p.h[TH.x])}" cy="${Y(p.h[TH.y])}" r="${r(p.g)}" fill="${on ? 'var(--amber)' : 'var(--accent)'}" fill-opacity="${on ? 1 : op}" stroke="var(--card)" style="cursor:pointer"><title>${thEsc(thKey(p.g))}: ${thFmt(p.h[TH.x])} / ${thFmt(p.h[TH.y])} pp</title></circle>`;
+    const hit = TH.qTick && thHasHit(p.g);
+    const op = (.3 + .7 * (p.h.b50 ?? 0) / 100) * (TH.qTick && !hit ? .3 : 1);
+    return `<circle data-k="${thEsc(thKey(p.g))}" cx="${X(p.h[TH.x])}" cy="${Y(p.h[TH.y])}" r="${r(p.g)}" fill="${on ? 'var(--amber)' : 'var(--accent)'}" fill-opacity="${on ? 1 : op}" stroke="${hit ? 'var(--text)' : 'var(--card)'}" stroke-width="${hit ? 2.5 : 1}" style="cursor:pointer"><title>${thEsc(thKey(p.g))}: ${thFmt(p.h[TH.x])} / ${thFmt(p.h[TH.y])} pp</title></circle>`;
   }).join('');
   const boxes = [];
   for (const k of lead) {
@@ -3355,7 +3409,7 @@ function thRank() {
   const t = TH.t, last = TH.P.dates.length - 1;
   const rows = thVis().map(g => ({ g, h: thAt(g, t) })).filter(r => r.h).sort((a, b) => (b.h[TH.y] ?? -1e9) - (a.h[TH.y] ?? -1e9));
   document.getElementById('th-lt').textContent = `Rangliste nach ${TH_AX[TH.y]}`;
-  document.getElementById('th-rk').innerHTML = rows.map(({ g, h }) => `<tr data-k="${thEsc(thKey(g))}" class="${thKey(g) === TH.sel ? 'sel' : ''}">
+  document.getElementById('th-rk').innerHTML = rows.map(({ g, h }) => `<tr data-k="${thEsc(thKey(g))}" class="${thKey(g) === TH.sel ? 'sel' : ''}${TH.qTick ? (thHasHit(g) ? ' th-hit' : ' th-miss') : ''}">
     <td><input type="checkbox" class="th-pk-grp" data-k="${thEsc(thKey(g))}" title="Alle ${g.n} Titel dieses Korbs auswählen" aria-label="${thEsc(thKey(g))} auswählen"> ${thEsc(thKey(g))}${(g.signale || []).length && t === last ? ` <span class="badge badge-amber">${g.signale.map(r => TH_RULE[r] || r).join(', ')}</span>` : ''}${g.spekulativ && t === last ? ' <span class="badge badge-red" title="Gesamt-Median ≥ 15 pp über dem Median der handelbaren Titel">Spekulation</span>' : ''}<span class="muted">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · handelbar ${g.handel?.n ?? '—'}${g.etf && t === last ? ` · gg. ${thEsc(g.etf.s)} 1M ${thFmt(g.vs_etf?.m)}` : ''}</span></td>
     <td class="${thCls(h.w)}">${thFmt(h.w)}</td><td class="${thCls(h.m)}">${thFmt(h.m)}</td><td class="${thCls(h.q)}">${thFmt(h.q)}</td>
     <td>${t === last ? g.weeks + '/4' : '—'}</td><td>${h.b50 ?? '—'} %</td></tr>`).join('');
@@ -3372,7 +3426,7 @@ function thDetail() {
     ${thEtfBox(g)}
     <div class="th-pickbar" data-hint="Titel anhaken, auch aus mehreren Körben, und für Deepvue kopieren."></div>
     <div class="ox-auto"><table class="th-tbl"><thead><tr><th><label class="th-pk" title="Alle Titel dieses Korbs an- oder abwählen"><input type="checkbox" id="th-pk-all"> Titel</label></th><th>Kurs</th><th>Umsatz</th><th>1W</th><th>1M</th><th>3M</th><th>&gt;21</th><th>&gt;50</th></tr></thead><tbody>
-    ${g.members.map(r => `<tr class="${r.handel === false ? 'th-dim' : ''}"><td><label class="th-pk"><input type="checkbox" class="th-pk-one" data-s="${thEsc(r.s)}" ${TH.pick.has(r.s) ? 'checked' : ''}> ${thEsc(r.s)}</label>${r.handel ? ' <span class="badge badge-green">handelbar</span>' : ''}<span class="muted">${thEsc(r.name)}</span></td><td>${r.px != null ? r.px.toFixed(2).replace('.', ',') : '—'}</td><td>${r.dv != null ? Math.round(r.dv) + ' Mio.' : '—'}</td><td class="${thCls(r.w)}">${thFmt(r.w)}</td><td class="${thCls(r.m)}">${thFmt(r.m)}</td><td class="${thCls(r.q)}">${thFmt(r.q)}</td><td>${r.a21 ? 'ja' : 'nein'}</td><td>${r.a50 ? 'ja' : 'nein'}</td></tr>`).join('')}
+    ${g.members.map(r => `<tr class="${r.handel === false ? 'th-dim' : ''}${TH.qTick?.has(r.s) ? ' th-mhit' : ''}"><td><label class="th-pk"><input type="checkbox" class="th-pk-one" data-s="${thEsc(r.s)}" ${TH.pick.has(r.s) ? 'checked' : ''}> ${thEsc(r.s)}</label>${r.handel ? ' <span class="badge badge-green">handelbar</span>' : ''}<span class="muted">${thEsc(r.name)}</span></td><td>${r.px != null ? r.px.toFixed(2).replace('.', ',') : '—'}</td><td>${r.dv != null ? Math.round(r.dv) + ' Mio.' : '—'}</td><td class="${thCls(r.w)}">${thFmt(r.w)}</td><td class="${thCls(r.m)}">${thFmt(r.m)}</td><td class="${thCls(r.q)}">${thFmt(r.q)}</td><td>${r.a21 ? 'ja' : 'nein'}</td><td>${r.a50 ? 'ja' : 'nein'}</td></tr>`).join('')}
     </tbody></table></div><div class="th-note">Mitglieder: Stand Close ${thD(TH.P.stand)}, Renditen relativ zum QQQ in pp, Umsatz = Ø Dollarvolumen 20 Tage. Handelbar = Kurs über ${TH.P.rules?.handel_preis ?? 10} $ und Umsatz über ${TH.P.rules?.handel_dvol_mio ?? 50} Mio. $ (deine Watchlist-Kriterien). Blass = nur Messobjekt.</div>`;
   thPickWire(g);
   const nw = (g.news || []).map(x => `<div class="th-news"><b>${thD(x.d)}</b> ${thEsc(x.t)}${x.status === 'auto' ? ' <span class="badge badge-amber">ungeprüft</span>' : ''}<span class="th-small">Vorlauf bis ${thD(x.vor)}: 1W ${thFmt(x.w_vor)} pp, 1M ${thFmt(x.m_vor)} pp · seitdem ${thFmt(x.danach)} pp gg. QQQ · <a href="${thEsc(x.src)}" target="_blank" rel="noopener">Quelle</a></span></div>`).join('');
@@ -3444,6 +3498,93 @@ function thPickPaint() {
   });
 }
 
+// ── Suche (5.12.2026): Ticker oder Firmenname → Körbe markieren; mehrere Ticker als Liste ──
+const thHasHit = g => (g.members || []).some(r => TH.qTick.has(r.s));
+function thSearchCompute(raw, autoSel) {
+  const q = (raw || '').trim();
+  TH.q = q; TH.qRes = null; TH.qTick = null;
+  if (!q || !TH.P) return;
+  const subs = TH.P.groups.filter(g => g.sub);
+  const toks = [...new Set(q.toUpperCase().split(/[\s,;]+/).filter(Boolean))];
+  const res = [];
+  for (const tok of toks) {
+    const gs = subs.filter(g => (g.members || []).some(r => r.s === tok));
+    if (gs.length) { res.push({ s: tok, name: gs.flatMap(g => g.members).find(r => r.s === tok)?.name, gs }); continue; }
+    // Firmenname nur bei einem einzelnen Suchbegriff ab 3 Zeichen
+    if (toks.length === 1 && q.length >= 3) {
+      const low = q.toLowerCase(), seen = new Map();
+      for (const g of subs) for (const r of g.members || []) if ((r.name || '').toLowerCase().includes(low)) {
+        if (!seen.has(r.s)) seen.set(r.s, { s: r.s, name: r.name, gs: [] });
+        seen.get(r.s).gs.push(g);
+      }
+      if (seen.size) { res.push(...seen.values()); continue; }
+    }
+    res.push({ s: tok, name: null, gs: [] });
+  }
+  TH.qRes = res;
+  TH.qTick = new Set(res.filter(x => x.gs.length).map(x => x.s));
+  // genau ein Ticker in genau einem (auswertbaren) Korb: gleich öffnen
+  const open = res.length === 1 ? res[0].gs.filter(g => !g.zuwenig) : [];
+  if (autoSel && open.length === 1) { TH.lv = 'sub'; TH.sel = thKey(open[0]); }
+}
+function thSearch(raw, autoSel) {
+  thSearchCompute(raw, autoSel);
+  thQresPaint(); thRender();
+}
+function thQresPaint() {
+  const el = document.getElementById('th-qres'); if (!el) return;
+  const R = TH.qRes;
+  if (!R) { el.innerHTML = ''; return; }
+  const subsAll = TH.cfg ? Object.entries(TH.cfg.themes).flatMap(([th, s]) => Object.keys(s).map(k => [th, k])) : [];
+  const nHit = R.filter(x => x.gs.length).length;
+  const head = R.length > 1 ? `<div class="th-small mb-4">${nHit} von ${R.length} Tickern in einem Korb</div>` : '';
+  el.innerHTML = head + R.map(x => {
+    const lbl = `<b class="text-mono">${thEsc(x.s)}</b>${x.name ? ` <span class="c-muted">${thEsc(x.name)}</span>` : ''}`;
+    if (!x.gs.length) {
+      const add = R.length === 1 && subsAll.length && /^[A-Z0-9.\-]{1,10}$/.test(x.s)
+        ? ` <span class="th-qadd">Zu Korb hinzufügen: <select id="th-qadd-sub">${subsAll.map(([th, sb]) => `<option value="${thEsc(th)}|${thEsc(sb)}">${thEsc(sb)} (${thEsc(th)})</option>`).join('')}</select><button class="btn btn-ghost btn-sm" data-qact="add" data-t="${thEsc(x.s)}">Hinzufügen</button><button class="link-btn" data-qact="new" data-t="${thEsc(x.s)}">oder neuen Korb anlegen</button></span>`
+        : '';
+      return `<div class="th-qrow">${lbl} → <span class="c-amber">in keinem Korb</span>${add}</div>`;
+    }
+    return `<div class="th-qrow">${lbl} → ${x.gs.map(g => g.zuwenig
+      ? `<span class="c-muted" title="zu wenige auswertbare Titel">${thEsc(g.sub)} (${thEsc(g.theme)}, zu wenige Titel)</span>`
+      : `<button class="th-qk${thKey(g) === TH.sel ? ' on' : ''}" data-k="${thEsc(thKey(g))}">${thEsc(g.sub)}</button> <span class="c-muted">(${thEsc(g.theme)})</span>`).join(' · ')}</div>`;
+  }).join('');
+}
+function thQresClick(e) {
+  const k = e.target.closest('.th-qk')?.dataset.k;
+  if (k) { TH.lv = 'sub'; TH.sel = k; thQresPaint(); thRender(); document.getElementById('th-dm').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const b = e.target.closest('[data-qact]'); if (!b) return;
+  const t = b.dataset.t;
+  if (b.dataset.qact === 'add') {
+    const [th, sub] = document.getElementById('th-qadd-sub').value.split('|');
+    const bk = TH.cfg.themes[th]?.[sub]; if (!bk) return;
+    if (bk.t.includes(t)) { showToast(`${t} ist schon in ${sub}`, 'error'); return; }
+    bk.t.push(t); bk.seit = thToday(); thSaveCfg(`${t} zu ${sub} hinzugefügt · wirkt beim nächsten Lauf`);
+  } else {
+    const adm = document.querySelector('.th-admin'); adm.open = true;
+    const inp = document.getElementById('th-n-t'); inp.value = t;
+    document.getElementById('th-n-th').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => document.getElementById('th-n-th').focus(), 300);
+  }
+}
+// "/" springt ins Suchfeld, solange Themes offen ist und nicht gerade getippt wird
+document.addEventListener('keydown', e => {
+  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!document.getElementById('tab-themes')?.classList.contains('active')) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable) return;
+  const q = document.getElementById('th-q'); if (!q) return;
+  e.preventDefault(); q.focus(); q.select();
+});
+// Querverweis aus Kandidaten/Positionen: Themes öffnen und den Ticker suchen
+function thGoto(ticker) {
+  activateTab('themes');
+  if (TH.P && document.getElementById('th-q')) {
+    document.getElementById('th-q').value = ticker; thSearch(ticker, true);
+    document.querySelector('.th-search').scrollIntoView({ block: 'start' });
+  } else TH.pendingQ = ticker;
+}
+
 function thSignals() {
   const S = TH.signals, el = document.getElementById('th-sig');
   if (!S.length) { el.innerHTML = '<div class="card-title">Signale</div><p class="th-sub">Noch keine Signale.</p>'; return; }
@@ -3475,6 +3616,7 @@ function thSignals() {
 async function thSaveCfg(msg) {
   try {
     await setDoc(thRef('settings', 'themes_config'), { ...TH.cfg, updated_at: serverTimestamp() });
+    thStoreMembers(TH.cfg);
     showToast(msg || 'Gespeichert · wirkt beim nächsten Lauf', 'success');
   } catch (e) { showToast('Speichern fehlgeschlagen', 'error'); }
   thAdmin();
