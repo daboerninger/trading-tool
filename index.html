@@ -259,7 +259,7 @@
     .mb-12 { margin-bottom: 12px; }
     .mt-4 { margin-top: 4px; } .mt-24 { margin-top: 24px; } .mb-4 { margin-bottom: 4px; }
     .fs-sm { font-size: var(--fs-sm); } .fs-base { font-size: var(--fs-base); } .fs-md { font-size: var(--fs-md); }
-    .c-muted { color: var(--text-muted); } .c-dim { color: var(--text-dim); } .c-red { color: var(--red); } .c-amber { color: var(--amber); }
+    .c-muted { color: var(--text-muted); } .c-dim { color: var(--text-dim); } .c-red { color: var(--red); } .c-amber { color: var(--amber); } .c-green { color: var(--green); }
     .flex-1 { flex: 1; } .w-auto { width: auto; } .uc { text-transform: uppercase; } .center { text-align: center; }
     .d-table { display: table; } .ox-auto { overflow-x: auto; } .hstack { display: flex; gap: 8px; align-items: center; }
     .eyebrow { font-size: var(--fs-sm); letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 8px; }
@@ -366,7 +366,9 @@
     .th-qk.on { color:var(--amber); }
     .th-cls { margin:6px 0 4px 12px;padding:8px 12px;border-left:2px solid var(--border);display:flex;flex-direction:column;gap:6px; }
     .th-clsrow { display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--fs-md); }
-    .th-qadd { display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:8px; }
+    .th-qx { margin-left:2px;padding:0 4px;font-size:var(--fs-md);color:var(--text-muted); }
+    .th-qtools { display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 0 12px; }
+    .th-qadd { display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap; }
     .th-qadd select { width:auto;max-width:260px;padding:4px 8px;font-size:var(--fs-base); }
     .th-tbl tr.th-hit td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
     .th-tbl tr.th-miss td { opacity:.4; }
@@ -3543,16 +3545,27 @@ function thQresPaint() {
   const head = R.length > 1 ? `<div class="th-small mb-4">${nHit} von ${R.length} Tickern in einem Korb</div>` : '';
   el.innerHTML = head + R.map(x => {
     const lbl = `<b class="text-mono">${thEsc(x.s)}</b>${x.name ? ` <span class="c-muted">${thEsc(x.name)}</span>` : ''}`;
-    if (!x.gs.length) {
-      const add = R.length === 1 && subsAll.length && /^[A-Z0-9.\-]{1,10}$/.test(x.s)
-        ? ` <span class="th-qadd">Zu Korb hinzufügen: <select id="th-qadd-sub">${subsAll.map(([th, sb]) => `<option value="${thEsc(th)}|${thEsc(sb)}">${thEsc(sb)} (${thEsc(th)})</option>`).join('')}</select><button class="btn btn-ghost btn-sm" data-qact="add" data-t="${thEsc(x.s)}">Hinzufügen</button><button class="link-btn" data-qact="new" data-t="${thEsc(x.s)}">oder neuen Korb anlegen</button></span>`
+    const okT = /^[A-Z0-9.\-]{1,10}$/.test(x.s);
+    const inCfg = thCfgSubs(x.s);
+    // im Tool zugewiesen, aber noch nicht gerechnet (erscheint erst nach dem nächsten Lauf in der Rangliste)
+    const neu = inCfg.filter(([th, sb]) => !x.gs.some(g => g.theme === th && g.sub === sb));
+    const chips = [
+      ...x.gs.filter(g => inCfg.some(([th, sb]) => g.theme === th && g.sub === sb) || !TH.cfg).map(g => g.zuwenig
+        ? `<span class="c-muted" title="zu wenige auswertbare Titel">${thEsc(g.sub)} (${thEsc(g.theme)}, zu wenige Titel)</span>`
+        : `<button class="th-qk${thKey(g) === TH.sel ? ' on' : ''}" data-k="${thEsc(thKey(g))}">${thEsc(g.sub)}</button> <span class="c-muted">(${thEsc(g.theme)})</span>`),
+      ...neu.map(([th, sb]) => `<span>${thEsc(sb)}</span> <span class="c-muted">(${thEsc(th)})</span> <span class="badge badge-gray" title="Im Tool zugewiesen. In Rangliste und Werten erst nach dem nächsten Lauf (oder „Jetzt rechnen“).">neu · ab nächstem Lauf</span><button class="link-btn th-qx" data-qact="del" data-th="${thEsc(th)}" data-sub="${thEsc(sb)}" data-t="${thEsc(x.s)}" title="Zuweisung zurücknehmen" aria-label="${thEsc(x.s)} aus ${thEsc(sb)} entfernen">×</button>`)
+    ];
+    const status = chips.length ? chips.join(' · ') : '<span class="c-amber">in keinem Korb</span>';
+    let tools = '';
+    if (okT && (R.length === 1 || !chips.length)) {
+      const frei = R.length === 1 && TH.cfg ? subsAll.filter(([th, sb]) => !inCfg.some(([a, b]) => a === th && b === sb)) : [];
+      const sug = `<button class="btn btn-ghost btn-sm" data-qact="suggest" data-t="${thEsc(x.s)}">${chips.length ? 'Weiteren Korb vorschlagen' : 'Korb vorschlagen'}</button>`;
+      const add = frei.length
+        ? `<span class="th-qadd">${chips.length ? 'Weiterem Korb hinzufügen' : 'Zu Korb hinzufügen'}: <select id="th-qadd-sub">${frei.map(([th, sb]) => `<option value="${thEsc(th)}|${thEsc(sb)}">${thEsc(sb)} (${thEsc(th)})</option>`).join('')}</select><button class="btn btn-ghost btn-sm" data-qact="add" data-t="${thEsc(x.s)}">Hinzufügen</button><button class="link-btn" data-qact="new" data-t="${thEsc(x.s)}">oder neuen Korb anlegen</button></span>`
         : '';
-      const okT = /^[A-Z0-9.\-]{1,10}$/.test(x.s);
-      return `<div class="th-qrow">${lbl} → <span class="c-amber">in keinem Korb</span>${okT ? ` <button class="btn btn-ghost btn-sm" data-qact="suggest" data-t="${thEsc(x.s)}">Korb vorschlagen</button>` : ''}${add}${thClsHtml(x.s)}</div>`;
+      tools = `<div class="th-qtools">${sug}${add}</div>${thClsHtml(x.s)}`;
     }
-    return `<div class="th-qrow">${lbl} → ${x.gs.map(g => g.zuwenig
-      ? `<span class="c-muted" title="zu wenige auswertbare Titel">${thEsc(g.sub)} (${thEsc(g.theme)}, zu wenige Titel)</span>`
-      : `<button class="th-qk${thKey(g) === TH.sel ? ' on' : ''}" data-k="${thEsc(thKey(g))}">${thEsc(g.sub)}</button> <span class="c-muted">(${thEsc(g.theme)})</span>`).join(' · ')}</div>`;
+    return `<div class="th-qrow">${lbl} → ${status}${tools}</div>`;
   }).join('');
 }
 function thQresClick(e) {
@@ -3561,23 +3574,40 @@ function thQresClick(e) {
   const b = e.target.closest('[data-qact]'); if (!b) return;
   const t = b.dataset.t;
   if (b.dataset.qact === 'suggest') { thClsStart(t); return; }
-  if (b.dataset.qact === 'addto') {
-    const bk = TH.cfg?.themes[b.dataset.th]?.[b.dataset.sub]; if (!bk) return;
-    if (bk.t.includes(t)) { showToast(`${t} ist schon in ${b.dataset.sub}`, 'error'); return; }
-    bk.t.push(t); bk.seit = thToday(); thSaveCfg(`${t} zu ${b.dataset.sub} hinzugefügt · wirkt beim nächsten Lauf`);
-    b.disabled = true; b.textContent = 'Hinzugefügt'; return;
-  }
+  if (b.dataset.qact === 'addto') { thAssign(t, b.dataset.th, b.dataset.sub); return; }
+  if (b.dataset.qact === 'del') { thUnassign(t, b.dataset.th, b.dataset.sub); return; }
   if (b.dataset.qact === 'add') {
     const [th, sub] = document.getElementById('th-qadd-sub').value.split('|');
-    const bk = TH.cfg.themes[th]?.[sub]; if (!bk) return;
-    if (bk.t.includes(t)) { showToast(`${t} ist schon in ${sub}`, 'error'); return; }
-    bk.t.push(t); bk.seit = thToday(); thSaveCfg(`${t} zu ${sub} hinzugefügt · wirkt beim nächsten Lauf`);
+    thAssign(t, th, sub);
   } else {
     const adm = document.querySelector('.th-admin'); adm.open = true;
     const inp = document.getElementById('th-n-t'); inp.value = t;
     document.getElementById('th-n-th').scrollIntoView({ behavior: 'smooth', block: 'center' });
     setTimeout(() => document.getElementById('th-n-th').focus(), 300);
   }
+}
+// Körbe in settings/themes_config, die den Ticker enthalten (auch noch nicht gerechnete)
+const thCfgSubs = t => TH.cfg ? Object.entries(TH.cfg.themes).flatMap(([th, ss]) => Object.entries(ss).filter(([, b]) => (b.t || []).includes(t)).map(([sb]) => [th, sb])) : [];
+// Ticker einem Korb zuweisen; mehrere Körbe je Ticker erlaubt. Rückgängig stellt auch das alte „seit“ her.
+async function thAssign(t, th, sub) {
+  const bk = TH.cfg?.themes[th]?.[sub];
+  if (!bk) { showToast(`Korb ${sub} nicht gefunden`, 'error'); return; }
+  if (bk.t.includes(t)) { showToast(`${t} ist schon in ${sub}`, 'error'); return; }
+  (TH.seitAlt = TH.seitAlt || {})[`${th}/${sub}/${t}`] = bk.seit;
+  bk.t.push(t); bk.seit = thToday();
+  const n = thCfgSubs(t).length;
+  await thSaveCfg(`${t} zu ${sub} hinzugefügt${n > 1 ? ` (jetzt in ${n} Körben)` : ''} · in den Werten ab dem nächsten Lauf`,
+    { label: 'Rückgängig', fn: () => thUnassign(t, th, sub) });
+  thSearch(TH.q, false);
+}
+// Zurücknehmen einer Zuweisung aus dieser Sitzung: altes „seit“ zurück, sonst beginnt „seit“ neu
+async function thUnassign(t, th, sub) {
+  const bk = TH.cfg?.themes[th]?.[sub]; if (!bk || !bk.t.includes(t)) return;
+  const key = `${th}/${sub}/${t}`, alt = TH.seitAlt?.[key];
+  bk.t = bk.t.filter(x => x !== t);
+  if (alt) { bk.seit = alt; delete TH.seitAlt[key]; } else bk.seit = thToday();
+  await thSaveCfg(`${t} aus ${sub} entfernt${alt ? '' : ' · „seit“ beginnt neu'}`);
+  thSearch(TH.q, false);
 }
 // ── Korb-Vorschlag (5.12.2026): Anfrage themes/classify, der Mac-Dienst rechnet classify.py
 // (Korrelation rel. QQQ über 60 Bars + Branchen-Abgleich) ──
@@ -3604,14 +3634,17 @@ function thClsHtml(t) {
   }
   if (c.state === 'error') return `<div class="th-cls c-amber">${thEsc(c.text || 'Vorschlag fehlgeschlagen')}</div>`;
   const r = c.result || {}, V = r.vorschlaege || [];
-  const kopf = `<div class="th-small">${r.industry ? `Branche: ${thEsc(r.industry)}` : 'Branche unbekannt'} · Kursvergleich ${r.n_bars} Handelstage relativ zum QQQ (Stand ${thD(r.stand)})</div>`;
+  const drin = (r.drin || []).length ? ` · schon in ${r.drin.map(thEsc).join(', ')} (nicht verglichen)` : '';
+  const kopf = `<div class="th-small">${r.industry ? `Branche: ${thEsc(r.industry)}` : 'Branche unbekannt'} · Kursvergleich ${r.n_bars} Handelstage relativ zum QQQ (Stand ${thD(r.stand)})${drin}</div>`;
   const zeilen = V.map(v => {
     const why = [v.corr != null ? `Korrelation ${String(v.corr).replace('.', ',')}` : null,
                  v.ind_n ? `Branche ${v.ind_hit}/${v.ind_n}` : null].filter(Boolean).join(' · ');
     const tag = v.art === 'kurs' ? ' <span class="badge badge-gray" title="läuft stark mit, aber kein Mitglied hat dieselbe Branche">nur Kurs</span>'
               : v.art === 'branche' ? ' <span class="badge badge-gray" title="zu wenige Handelstage für den Kursvergleich">nur Branche</span>' : '';
     return `<div class="th-clsrow"><b>${thEsc(v.sub)}</b> <span class="c-muted">(${thEsc(v.theme)})</span>${tag} · <span class="text-mono">${why}</span>
-      <button class="btn btn-ghost btn-sm" data-qact="addto" data-th="${thEsc(v.theme)}" data-sub="${thEsc(v.sub)}" data-t="${thEsc(t)}">Hinzufügen</button></div>`;
+      ${TH.cfg?.themes[v.theme]?.[v.sub]?.t?.includes(t)
+        ? '<span class="c-green fs-base">✓ zugewiesen</span>'
+        : `<button class="btn btn-ghost btn-sm" data-qact="addto" data-th="${thEsc(v.theme)}" data-sub="${thEsc(v.sub)}" data-t="${thEsc(t)}">Hinzufügen</button>`}</div>`;
   }).join('');
   const hw = (r.hinweise || []).map(h => `<div class="th-small c-amber">${thEsc(h)}</div>`).join('');
   const neu = !V.length ? ` <button class="link-btn" data-qact="new" data-t="${thEsc(t)}">Neuen Korb anlegen</button>` : '';
@@ -3663,11 +3696,11 @@ function thSignals() {
 }
 
 // ── Pflege: Koerbe, Regeln, News (wirken beim naechsten Lauf) ──
-async function thSaveCfg(msg) {
+async function thSaveCfg(msg, action) {
   try {
     await setDoc(thRef('settings', 'themes_config'), { ...TH.cfg, updated_at: serverTimestamp() });
     thStoreMembers(TH.cfg);
-    showToast(msg || 'Gespeichert · wirkt beim nächsten Lauf', 'success');
+    showToast(msg || 'Gespeichert · wirkt beim nächsten Lauf', 'success', action);
   } catch (e) { showToast('Speichern fehlgeschlagen', 'error'); }
   thAdmin();
 }

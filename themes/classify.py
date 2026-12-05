@@ -19,7 +19,8 @@ from basket_calc import bars, industry, corr, _safe
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Kalibriert 5.12.2026 an SEZL, MRNA, PRCH, RNG, MANH, KSS, ANF, NVDA, SOFI: Die Korrelation allein greift auch
 # Stil-Faktoren auf (KSS → GLP-1 0,53, MANH → Defense Primes 0,64, SOFI → Seltene Erden 0,61, alle ohne Branchenbezug).
-# Die richtigen Treffer hatten immer beides (SOFI Fintech 0,78 + 3/6, MANH Workflow-SaaS 0,71 + 4/7, NVDA 0,51 + 6/6).
+# Die richtigen Treffer hatten immer beides (SEZL Fintech 0,45 + 3/6, MANH Workflow-SaaS 0,71 + 4/7, RNG 0,63 + 4/7).
+# SOFI und NVDA sind selbst Mitglieder ihrer Körbe; diese Körbe werden seit 5.12. übersprungen (zirkulär).
 STARK_CORR, STARK_IND = 0.30, 1 / 3   # Vorschlag: Korrelation UND mindestens ein Drittel der Mitglieder gleiche Branche
 KURS_CORR = 0.65                      # nur Kurs: ab hier trotz anderer Branche zeigen, gekennzeichnet
 BRANCHE_IND = 0.5                     # nur Branche: ohne Kursvergleich (junges Listing) ab der Hälfte
@@ -62,9 +63,13 @@ def main(sym):
         hinweise.append(f"Nur {n_bars} Handelstage im Vergleichsfenster (junges Listing): Vorschlag nur nach Branche.")
 
     my_ind = info.get("industry")
-    res = []
+    res, drin = [], []
     for bk in ref["baskets"]:
         key = f"{bk['theme']}/{bk['sub']}"
+        # schon Mitglied: der Korb-Median enthält den Ticker selbst, der Vergleich wäre zirkulär
+        if any(t == sym for t, _ in ref["members"].get(key, [])):
+            drin.append(bk["sub"])
+            continue
         brel = [None if x is None else x - q for x, q in zip(bk["daily"], ref["qqq"])]
         k = corr(rel, brel) if n_bars >= 30 else None
         mem = ref["members"].get(key, [])
@@ -80,10 +85,11 @@ def main(sym):
     res.sort(key=lambda r: -r["score"])
     top = [r for r in res if r["fit"]][:TOP]
     if not top:
-        hinweise.append("Kein Korb passt: Kein Korb läuft mit und hat zugleich Titel derselben Branche. Eher ein neues Sub-Theme.")
+        hinweise.append("Kein weiterer Korb passt: Keiner läuft mit und hat zugleich Titel derselben Branche." if drin else
+                        "Kein Korb passt: Kein Korb läuft mit und hat zugleich Titel derselben Branche. Eher ein neues Sub-Theme.")
     return dict(ticker=sym, name=info.get("name") or name, industry=my_ind, sector=info.get("sector"),
                 n_bars=n_bars, stand=ref["stand"], vorschlaege=top, naechste=[r for r in res if not r["fit"]][:2],
-                hinweise=hinweise)
+                hinweise=hinweise, drin=drin)
 
 
 if __name__ == "__main__":
