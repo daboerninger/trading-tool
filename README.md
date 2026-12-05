@@ -17,7 +17,7 @@ Weitere Dateien:
 Der Login läuft per `signInWithPopup`, ein `redirect.html` gibt es nicht mehr.
 
 ### Aufbau der Oberfläche (seit 4.12.2026)
-Reiter in Tagesablauf-Reihenfolge: **Themes │ Kandidaten · Rechner │ Positionen │ Journal · Stats**. Startseite bleibt Positionen.
+Reiter in Tagesablauf-Reihenfolge: **Themes │ Kandidaten · Rechner │ Positionen │ Journal · Stats**. Startseite ist seit 5.12.2026 Themes (vorher Positionen).
 - Reiterwechsel über `activateTab`; bereits geöffnete Reiter werden beim Wechsel neu gerendert (kein „Aktualisieren“-Knopf).
 - Meldungen über `showToast(msg, type, action)`; Fehler bleiben 6 s, mit Aktion (z. B. Rückgängig) 8 s.
 - Speichern und Löschen laufen über `syncTrack`; die Topbar zeigt den Sync-Stand (synchron / ausstehend / Fehler).

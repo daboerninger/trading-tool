@@ -457,14 +457,14 @@
     </div>
   </header>
 
-  <!-- Reihenfolge nach Tagesablauf: Markt · Vorbereiten · Halten · Auswerten (4.12.2026). Startseite bleibt Positionen. -->
+  <!-- Reihenfolge nach Tagesablauf: Markt · Vorbereiten · Halten · Auswerten (4.12.2026). Startseite: Themes (seit 5.12.2026, vorher Positionen). -->
   <nav class="tab-nav">
-    <button class="tab-btn" data-tab="themes">Themes</button>
+    <button class="tab-btn active" data-tab="themes">Themes</button>
     <span class="tab-sep"></span>
     <button class="tab-btn" data-tab="kandidaten">Kandidaten<span class="tab-count" id="cnt-kandidaten"></span></button>
     <button class="tab-btn" data-tab="calc">Rechner</button>
     <span class="tab-sep"></span>
-    <button class="tab-btn active" data-tab="positions">Positionen<span class="tab-count" id="cnt-positions"></span></button>
+    <button class="tab-btn" data-tab="positions">Positionen<span class="tab-count" id="cnt-positions"></span></button>
     <span class="tab-sep"></span>
     <button class="tab-btn" data-tab="journal">Journal</button>
     <button class="tab-btn" data-tab="stats">Stats</button>
@@ -474,10 +474,10 @@
   <main class="main-content">
     <div id="tab-calc"        class="tab-panel"></div>
     <div id="tab-kandidaten"  class="tab-panel"></div>
-    <div id="tab-positions"   class="tab-panel active"></div>
+    <div id="tab-positions"   class="tab-panel"></div>
     <div id="tab-journal"   class="tab-panel"></div>
     <div id="tab-stats"     class="tab-panel"></div>
-    <div id="tab-themes"    class="tab-panel"></div>
+    <div id="tab-themes"    class="tab-panel active"></div>
   </main>
 </div>
 
@@ -962,7 +962,7 @@ let calcEditId = null;
 
 async function bootstrap() {
   await loadFromFirestore();
-  activateTab('positions');
+  activateTab('themes');   // Startreiter seit 5.12.2026 (vorher Positionen)
 }
 
 function initCalc() {
@@ -2057,6 +2057,7 @@ function initPositions() {
 
 function renderPositions() {
   const list = document.getElementById('positions-list');
+  if (!list) return;   // Reiter noch nicht gebaut (Start ist Themes)
   const positions = LS.get(KEY_POS).filter(p => p.status === 'offen');
 
   if (!positions.length) {
