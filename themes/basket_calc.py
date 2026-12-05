@@ -78,6 +78,35 @@ def bars(sym):
     return sym, out, (m.get("shortName") or m.get("longName") or "")[:40]
 
 
+def industry(sym):
+    """Branche aus der Yahoo-Suche (kein Crumb nötig). Für den Korb-Vorschlag (classify.py)."""
+    r = _get(f"https://query2.finance.yahoo.com/v1/finance/search?q={sym}&quotesCount=5&newsCount=0")
+    q = next((x for x in r.get("quotes", []) if x.get("symbol") == sym), None) or {}
+    return sym, dict(industry=q.get("industryDisp") or q.get("industry"), sector=q.get("sectorDisp") or q.get("sector"),
+                     name=q.get("longname") or q.get("shortname"), typ=q.get("quoteType"))
+
+
+def load_industries(tickers):
+    """Branchen-Cache themes/industry_cache.json; Einträge älter als 30 Tage werden neu geholt."""
+    import os, time
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "industry_cache.json")
+    try:
+        cache = json.load(open(path))
+    except Exception:
+        cache = {}
+    now = time.time()
+    todo = [t for t in tickers if t not in cache or now - cache[t].get("at", 0) > 30 * 86400 or not cache[t].get("industry")]
+    if todo:
+        with ThreadPoolExecutor(8) as ex:
+            for r in ex.map(lambda t: _safe(industry, t), todo):
+                if not isinstance(r, str):
+                    cache[r[0]] = dict(r[1], at=now)
+        tmp = path + ".tmp"
+        json.dump(cache, open(tmp, "w"), ensure_ascii=False, indent=0)
+        os.replace(tmp, path)
+    return {t: cache.get(t, {}).get("industry") for t in tickers}
+
+
 def news(sym):
     r = _get(f"https://query2.finance.yahoo.com/v1/finance/search?q={sym}&newsCount=10&quotesCount=0")
     return sym, r.get("news", [])
@@ -363,6 +392,21 @@ def main():
     for s in sig_new:
         g = next(x for x in subs_ok if x["sub"] == s["sub"])
         s["headlines"] = [h for h in g.get("headlines", []) if h["gemeinsam"]][:5]
+
+    # Referenz für den Korb-Vorschlag (classify.py): Korb-Tagesrenditen der letzten 60 Bars, QQQ,
+    # Branchen der Mitglieder. Nur lokal (themes/classify_ref.json), nicht im Payload.
+    try:
+        import os
+        ind = load_industries(sorted({t for th in themes.values() for b in th.values() for t in b["t"]}))
+        qd = [((qc[i] / qc[i - 1] - 1) * 100) for i in range(N - 60, N)]
+        ref = dict(stand=stand, dates=dates[N - 60:N], qqq=qd,
+                   baskets=[dict(theme=g["theme"], sub=g["sub"], n=g["n"], daily=g["_daily"]) for g in subs_ok],
+                   members={f"{th}/{sub}": [[t, ind.get(t)] for t in b["t"]] for th, subs in themes.items() for sub, b in subs.items()})
+        rp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "classify_ref.json")
+        json.dump(ref, open(rp + ".tmp", "w"), ensure_ascii=False)
+        os.replace(rp + ".tmp", rp)
+    except Exception as e:
+        errors.append(f"Vorschlags-Referenz: {e}")
 
     for g in out:
         g.pop("_daily", None)

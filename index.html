@@ -364,6 +364,8 @@
     .th-qrow { font-size:var(--fs-md);padding:4px 0;line-height:1.7; }
     .th-qk { background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:3px; }
     .th-qk.on { color:var(--amber); }
+    .th-cls { margin:6px 0 4px 12px;padding:8px 12px;border-left:2px solid var(--border);display:flex;flex-direction:column;gap:6px; }
+    .th-clsrow { display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--fs-md); }
     .th-qadd { display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:8px; }
     .th-qadd select { width:auto;max-width:260px;padding:4px 8px;font-size:var(--fs-base); }
     .th-tbl tr.th-hit td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
@@ -3195,7 +3197,7 @@ const TH_RULE = { sprung: 'Sprung', persistenz: 'Persistenz', breite: 'Breite', 
 const thRef = (...p) => doc(db, 'users', auth.currentUser.uid, ...p);
 
 async function initThemes() {
-  thRunListen();
+  thRunListen(); thClsListen();
   const el = document.getElementById('tab-themes');
   el.innerHTML = '<div class="empty-state">Lade Themes…</div>';
   try { const r = JSON.parse(localStorage.getItem('tt_themes_view') || '{}'); Object.assign(TH, { lv: r.lv || TH.lv, x: r.x || TH.x, y: r.y || TH.y }); } catch (e) {}
@@ -3545,7 +3547,8 @@ function thQresPaint() {
       const add = R.length === 1 && subsAll.length && /^[A-Z0-9.\-]{1,10}$/.test(x.s)
         ? ` <span class="th-qadd">Zu Korb hinzufügen: <select id="th-qadd-sub">${subsAll.map(([th, sb]) => `<option value="${thEsc(th)}|${thEsc(sb)}">${thEsc(sb)} (${thEsc(th)})</option>`).join('')}</select><button class="btn btn-ghost btn-sm" data-qact="add" data-t="${thEsc(x.s)}">Hinzufügen</button><button class="link-btn" data-qact="new" data-t="${thEsc(x.s)}">oder neuen Korb anlegen</button></span>`
         : '';
-      return `<div class="th-qrow">${lbl} → <span class="c-amber">in keinem Korb</span>${add}</div>`;
+      const okT = /^[A-Z0-9.\-]{1,10}$/.test(x.s);
+      return `<div class="th-qrow">${lbl} → <span class="c-amber">in keinem Korb</span>${okT ? ` <button class="btn btn-ghost btn-sm" data-qact="suggest" data-t="${thEsc(x.s)}">Korb vorschlagen</button>` : ''}${add}${thClsHtml(x.s)}</div>`;
     }
     return `<div class="th-qrow">${lbl} → ${x.gs.map(g => g.zuwenig
       ? `<span class="c-muted" title="zu wenige auswertbare Titel">${thEsc(g.sub)} (${thEsc(g.theme)}, zu wenige Titel)</span>`
@@ -3557,6 +3560,13 @@ function thQresClick(e) {
   if (k) { TH.lv = 'sub'; TH.sel = k; thQresPaint(); thRender(); document.getElementById('th-dm').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const b = e.target.closest('[data-qact]'); if (!b) return;
   const t = b.dataset.t;
+  if (b.dataset.qact === 'suggest') { thClsStart(t); return; }
+  if (b.dataset.qact === 'addto') {
+    const bk = TH.cfg?.themes[b.dataset.th]?.[b.dataset.sub]; if (!bk) return;
+    if (bk.t.includes(t)) { showToast(`${t} ist schon in ${b.dataset.sub}`, 'error'); return; }
+    bk.t.push(t); bk.seit = thToday(); thSaveCfg(`${t} zu ${b.dataset.sub} hinzugefügt · wirkt beim nächsten Lauf`);
+    b.disabled = true; b.textContent = 'Hinzugefügt'; return;
+  }
   if (b.dataset.qact === 'add') {
     const [th, sub] = document.getElementById('th-qadd-sub').value.split('|');
     const bk = TH.cfg.themes[th]?.[sub]; if (!bk) return;
@@ -3569,6 +3579,45 @@ function thQresClick(e) {
     setTimeout(() => document.getElementById('th-n-th').focus(), 300);
   }
 }
+// ── Korb-Vorschlag (5.12.2026): Anfrage themes/classify, der Mac-Dienst rechnet classify.py
+// (Korrelation rel. QQQ über 60 Bars + Branchen-Abgleich) ──
+function thClsListen() {
+  if (TH.clsUnsub) return;
+  TH.clsUnsub = onSnapshot(thRef('themes', 'classify'), snap => {
+    TH.cls = snap.exists() ? snap.data() : null;
+    thQresPaint();
+  }, e => console.warn('themes/classify:', e.message));
+}
+async function thClsStart(t) {
+  TH.clsAt = Date.now();
+  try { await setDoc(thRef('themes', 'classify'), { ticker: t, state: 'pending', at: serverTimestamp(), result: null, text: '' }); }
+  catch (e) { showToast('Anfrage nicht gespeichert: ' + e.message, 'error'); return; }
+  setTimeout(thQresPaint, 20e3);
+}
+function thClsHtml(t) {
+  const c = TH.cls; if (!c || c.ticker !== t) return '';
+  if (c.state === 'pending' || c.state === 'running') {
+    const at = c.at?.toDate ? c.at.toDate().getTime() : TH.clsAt || Date.now();
+    return c.state === 'pending' && Date.now() - at > 20e3
+      ? '<div class="th-cls c-amber">Der Mac antwortet nicht. Ist er an und läuft der Dienst (themes/install_autostart.sh)?</div>'
+      : '<div class="th-cls c-muted">Vergleiche mit allen Körben …</div>';
+  }
+  if (c.state === 'error') return `<div class="th-cls c-amber">${thEsc(c.text || 'Vorschlag fehlgeschlagen')}</div>`;
+  const r = c.result || {}, V = r.vorschlaege || [];
+  const kopf = `<div class="th-small">${r.industry ? `Branche: ${thEsc(r.industry)}` : 'Branche unbekannt'} · Kursvergleich ${r.n_bars} Handelstage relativ zum QQQ (Stand ${thD(r.stand)})</div>`;
+  const zeilen = V.map(v => {
+    const why = [v.corr != null ? `Korrelation ${String(v.corr).replace('.', ',')}` : null,
+                 v.ind_n ? `Branche ${v.ind_hit}/${v.ind_n}` : null].filter(Boolean).join(' · ');
+    const tag = v.art === 'kurs' ? ' <span class="badge badge-gray" title="läuft stark mit, aber kein Mitglied hat dieselbe Branche">nur Kurs</span>'
+              : v.art === 'branche' ? ' <span class="badge badge-gray" title="zu wenige Handelstage für den Kursvergleich">nur Branche</span>' : '';
+    return `<div class="th-clsrow"><b>${thEsc(v.sub)}</b> <span class="c-muted">(${thEsc(v.theme)})</span>${tag} · <span class="text-mono">${why}</span>
+      <button class="btn btn-ghost btn-sm" data-qact="addto" data-th="${thEsc(v.theme)}" data-sub="${thEsc(v.sub)}" data-t="${thEsc(t)}">Hinzufügen</button></div>`;
+  }).join('');
+  const hw = (r.hinweise || []).map(h => `<div class="th-small c-amber">${thEsc(h)}</div>`).join('');
+  const neu = !V.length ? ` <button class="link-btn" data-qact="new" data-t="${thEsc(t)}">Neuen Korb anlegen</button>` : '';
+  return `<div class="th-cls">${kopf}${zeilen}${hw}${neu}</div>`;
+}
+
 // "/" springt ins Suchfeld, solange Themes offen ist und nicht gerade getippt wird
 document.addEventListener('keydown', e => {
   if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;

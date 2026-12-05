@@ -15,3 +15,7 @@ themes/run.log
 themes/config_backup.json
 themes/watch.log
 themes/.run.lock/
+# Korb-Vorschlag: Referenz (jeder Lauf) und Branchen-Cache (Yahoo, 30 Tage)
+themes/classify_ref.json
+themes/industry_cache.json
+themes/*.tmp

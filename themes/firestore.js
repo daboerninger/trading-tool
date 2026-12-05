@@ -11,6 +11,7 @@
 //   settings/themes_news    { items: {Sub: [{d, t, src, status}]} }                  ← im Tool pflegbar
 //   themes/latest · themes/{YYYY-MM-DD} · themes/status
 //   themes/request          { state: pending|running|done|error, at, picked, finished, text }   ← Knopf „Jetzt rechnen“
+//   themes/classify         { ticker, state: pending|running|done|error, at, result }          ← Knopf „Korb vorschlagen“
 //   theme_signals/{id}      { d, theme, sub, rule, text, members, werte, forward: {5,10,20}, headlines }
 const fs = require('fs');
 const path = require('path');
@@ -146,6 +147,38 @@ function watch() {
       busy = false;
     });
   }, err => { console.error(`${ts()} watch: Listener-Fehler ${err.message}`); process.exit(1); });   // LaunchAgent startet neu
+
+  // Korb-Vorschlag (5.12.2026): python3 classify.py TICKER → Ergebnis-JSON zurück an themes/classify
+  const cref = U('themes/classify');
+  let cbusy = false;
+  const handle = async r => {
+    if (!r || r.state !== 'pending' || cbusy) return;
+    const at = r.at?.toDate ? r.at.toDate() : null;
+    if (at && Date.now() - at > 15 * 60e3) { await cref.set({ state: 'error', text: 'Anfrage verfallen' }, { merge: true }); return; }
+    const t = String(r.ticker || '').toUpperCase();
+    if (!/^[A-Z0-9.\-]{1,10}$/.test(t)) { await cref.set({ state: 'error', text: 'Ticker ungültig' }, { merge: true }); return; }
+    cbusy = true;
+    await cref.set({ state: 'running' }, { merge: true });
+    console.log(`${ts()} watch: Korb-Vorschlag ${t}`);
+    const p = spawn('python3', [path.join(__dirname, 'classify.py'), t], { cwd: __dirname });
+    let out = '', err = '';
+    p.stdout.on('data', d => out += d); p.stderr.on('data', d => err += d);
+    const kill = setTimeout(() => p.kill(), 60e3);
+    p.on('close', async code => {
+      clearTimeout(kill);
+      let res = null; try { res = JSON.parse(out); } catch (e) {}
+      // Anfrage zwischendurch ersetzt (anderer Ticker)? Dann das alte Ergebnis verwerfen
+      const cur = (await cref.get()).data() || {};
+      if (cur.ticker === t && cur.state === 'running')
+        await cref.set(res && !res.fehler ? { state: 'done', result: res, finished: now() }
+          : { state: 'error', text: res?.fehler || `classify.py endete mit ${code}: ${err.slice(-200)}`, finished: now() }, { merge: true });
+      console.log(`${ts()} watch: Korb-Vorschlag ${t} fertig (${code})`);
+      cbusy = false;
+      const again = (await cref.get()).data();          // währenddessen neue Anfrage? Dann gleich bearbeiten
+      if (again?.state === 'pending') handle(again);
+    });
+  };
+  cref.onSnapshot(snap => handle(snap.exists ? snap.data() : null), err => { console.error(`${ts()} watch: Listener-Fehler (classify) ${err.message}`); process.exit(1); });
 }
 
 const [cmd, a1, a2] = process.argv.slice(2);
