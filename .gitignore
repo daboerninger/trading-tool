@@ -13,3 +13,5 @@ trading-tool-181ce-firebase-adminsdk-fbsvc-e37af9bb04.json
 # Themes: Laufprotokoll und lokale Sicherung der im Tool gepflegten Koerbe (aendern sich taeglich)
 themes/run.log
 themes/config_backup.json
+themes/watch.log
+themes/.run.lock/

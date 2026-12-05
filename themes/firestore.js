@@ -4,11 +4,13 @@
 //   node firestore.js export OUT.json    Konfiguration + offene Signale + letzter Stand → OUT.json (fuer basket_calc.py)
 //   node firestore.js upload RES.json    Ergebnis → themes/latest, themes/{Stand}, theme_signals/*, themes/status
 //   node firestore.js status ok|skip|error "Text"
+//   node firestore.js watch              lauscht auf themes/request und startet run.sh --force (LaunchAgent, Knopf im Tool)
 //
 // Firestore (unter users/{UID}/):
 //   settings/themes_config  { themes: {Theme: {Sub: {seit, t:[…]}}}, rules: {…} }   ← im Tool pflegbar
 //   settings/themes_news    { items: {Sub: [{d, t, src, status}]} }                  ← im Tool pflegbar
 //   themes/latest · themes/{YYYY-MM-DD} · themes/status
+//   themes/request          { state: pending|running|done|error, at, picked, finished, text }   ← Knopf „Jetzt rechnen“
 //   theme_signals/{id}      { d, theme, sub, rule, text, members, werte, forward: {5,10,20}, headlines }
 const fs = require('fs');
 const path = require('path');
@@ -114,7 +116,42 @@ async function status(art, text) {
   console.log(`Status: ${art} ${text || ''}`);
 }
 
+// Manueller Lauf aus dem Tool (5.12.2026): Das Tool schreibt themes/request {state:'pending'}.
+// Dieser Prozess läuft dauerhaft (LaunchAgent local.tradingtool-themes-watch), hört per Snapshot-Listener
+// zu (kein Polling) und startet run.sh --force. Fortschritt und Ergebnis gehen an dasselbe Dokument zurück.
+function watch() {
+  const { spawn } = require('child_process');
+  const ref = U('themes/request');
+  const ts = () => new Date().toLocaleString('sv-SE');          // Ortszeit wie run.log
+  let busy = false;
+  console.log(`${ts()} watch: lausche auf themes/request`);
+  ref.onSnapshot(async snap => {
+    const r = snap.exists ? snap.data() : null;
+    if (!r || r.state !== 'pending' || busy) return;
+    // Anfragen älter als 15 Minuten (Mac war aus) nicht nachholen — der Login-Lauf deckt das ab
+    const at = r.at?.toDate ? r.at.toDate() : null;
+    if (at && Date.now() - at > 15 * 60e3) { await ref.set({ state: 'error', text: 'Anfrage verfallen (Mac war nicht erreichbar)', finished: now() }, { merge: true }); return; }
+    busy = true;
+    await ref.set({ state: 'running', picked: now(), text: 'Rechnet …' }, { merge: true });
+    console.log(`${ts()} watch: starte run.sh --force`);
+    const out = fs.openSync(path.join(__dirname, 'run.log'), 'a');
+    const p = spawn('/bin/zsh', [path.join(__dirname, 'run.sh'), '--force'], { cwd: __dirname, stdio: ['ignore', out, out] });
+    p.on('close', async code => {
+      fs.closeSync(out);
+      const st = (await U('themes/status').get()).data() || {};
+      const ok = code === 0;
+      await ref.set({ state: ok ? 'done' : 'error', finished: now(), rc: code,
+        text: ok ? (st.text || 'fertig') : (code === 4 ? 'Es läuft schon ein Lauf' : (st.text || `run.sh endete mit ${code}`)) }, { merge: true });
+      console.log(`${ts()} watch: run.sh beendet (${code})`);
+      busy = false;
+    });
+  }, err => { console.error(`${ts()} watch: Listener-Fehler ${err.message}`); process.exit(1); });   // LaunchAgent startet neu
+}
+
 const [cmd, a1, a2] = process.argv.slice(2);
-const run = { seed: () => seed(a1 === '--force'), export: () => exportCfg(a1), upload: () => upload(a1), status: () => status(a1, a2) }[cmd];
-if (!run) { console.error('Befehl: seed | export OUT | upload RES | status ok|skip|error TEXT'); process.exit(2); }
-run().then(() => process.exit(0)).catch(e => { console.error(e.message); process.exit(1); });
+if (cmd === 'watch') watch();
+else {
+  const run = { seed: () => seed(a1 === '--force'), export: () => exportCfg(a1), upload: () => upload(a1), status: () => status(a1, a2) }[cmd];
+  if (!run) { console.error('Befehl: seed | export OUT | upload RES | status ok|skip|error TEXT | watch'); process.exit(2); }
+  run().then(() => process.exit(0)).catch(e => { console.error(e.message); process.exit(1); });
+}

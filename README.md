@@ -92,11 +92,13 @@ Die Rechnung läuft **lokal** (der Browser darf Yahoo nicht direkt abfragen), da
 
 - `themes/run.sh` — Export aus Firestore → `basket_calc.py` (Yahoo-Tagesbars, nur abgeschlossene Handelstage) → Upload. `--force` rechnet denselben Stand neu.
 - **Automatisch:** LaunchAgent `local.tradingtool-themes`, Mo–Sa 8:00 und bei jeder Anmeldung (holt verpasste Tage nach, beendet sich sofort, wenn nichts Neues da ist). Einrichten/Entfernen: `themes/install_autostart.sh` / `themes/uninstall_autostart.sh`. Log: `themes/run.log`. Fehler → Mac-Mitteilung + roter Status im Reiter.
+- **Von Hand aus dem Tool:** Knopf „Jetzt rechnen“ oben rechts im Reiter Themes. Er schreibt `themes/request`; der Dienst `local.tradingtool-themes-watch` (`node firestore.js watch`, hört per Snapshot-Listener zu, kein Polling) startet `run.sh --force` und meldet Fortschritt und Ergebnis zurück. Danach lädt der Reiter neu. Antwortet der Mac nicht binnen 20 s, nennt das Tool den Terminal-Befehl. Anfragen älter als 15 Minuten verfallen. Wird mit `themes/install_autostart.sh` eingerichtet. Log: `themes/watch.log`.
+- `run.sh` sperrt sich gegen parallele Läufe (`themes/.run.lock`, Exit-Code 4 = läuft schon).
 - `themes/baskets.json`, `themes/news.json` — nur **Startwerte** (`node themes/firestore.js seed`). Gepflegt wird im Tool; jede Änderung eines Korbs setzt sein `seit`-Datum neu. Lokale Sicherung bei jedem Lauf: `themes/config_backup.json`.
 
 ```
 users/{uid}/settings/themes_config   { themes: {Theme: {Sub: {seit, t:[…]}}}, rules }
 users/{uid}/settings/themes_news     { items: {Sub: [{d, t, src, status}]} }
-users/{uid}/themes/latest | status | {YYYY-MM-DD}
+users/{uid}/themes/latest | status | request | {YYYY-MM-DD}
 users/{uid}/theme_signals/{Stand_korb_regel}   { members (eingefroren), werte, forward: {5,10,20}, rueckschau }
 ```

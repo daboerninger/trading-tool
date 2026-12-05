@@ -351,6 +351,9 @@
     .th-sigk { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); } .th-sigk .stat-card { padding:12px 14px; } .th-sigk .stat-value { font-size:var(--fs-xl); }
     .th-more summary { cursor:pointer;color:var(--accent);font-size:var(--fs-base);margin:8px 0; }
     .th-dsub { margin:-8px 0 12px; }
+    .th-headr { display:flex;flex-direction:column;align-items:flex-end;gap:8px; }
+    .th-run { display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:420px;text-align:right; }
+    @media (max-width: 600px) { .th-headr { align-items:flex-start; } .th-run { justify-content:flex-start;text-align:left; } }
     .th-sub { color:var(--text-muted);font-size:var(--fs-md);margin-top:4px; }
     .th-kpis { display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px; }
     .th-kpis .stat-value { white-space:nowrap; }
@@ -539,7 +542,7 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 import { initializeApp }  from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-         collection, doc, setDoc, deleteDoc, getDocs, getDoc, serverTimestamp }
+         collection, doc, setDoc, deleteDoc, getDocs, getDoc, serverTimestamp, onSnapshot }
   from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
@@ -3146,6 +3149,7 @@ const TH_RULE = { sprung: 'Sprung', persistenz: 'Persistenz', breite: 'Breite', 
 const thRef = (...p) => doc(db, 'users', auth.currentUser.uid, ...p);
 
 async function initThemes() {
+  thRunListen();
   const el = document.getElementById('tab-themes');
   el.innerHTML = '<div class="empty-state">Lade Themes…</div>';
   try { const r = JSON.parse(localStorage.getItem('tt_themes_view') || '{}'); Object.assign(TH, { lv: r.lv || TH.lv, x: r.x || TH.x, y: r.y || TH.y }); } catch (e) {}
@@ -3188,7 +3192,7 @@ function renderThemesPayload(P) {
     <div class="th-head"><div>
       <div class="section-title th-title">${thEsc(bt.theme)} führt seit ${bt.weeks} von 4 Wochen, ${thEsc(bs.sub)} ist das stärkste Sub-Theme</div>
       <div class="th-sub">Eigene Körbe unterhalb der Theme-ETFs · Median der Mitglieder relativ zum QQQ · Messobjekte, keine Kandidaten</div>
-    </div>${thStatusBadge(P)}</div>
+    </div><div class="th-headr">${thStatusBadge(P)}<span class="th-run"><button class="btn btn-ghost btn-sm" id="th-run" title="Rechnet die Körbe jetzt neu (run.sh --force auf dem Mac)">Jetzt rechnen</button><span class="th-small" id="th-run-st"></span></span></div></div>
     <div class="th-kpis">
       <div class="stat-card"><div class="stat-label">${thEsc(bt.theme)} · 1M rel. QQQ</div><div class="stat-value ${thCls(bt.now.m)}">${thFmt(bt.now.m)} pp</div></div>
       <div class="stat-card"><div class="stat-label">${thEsc(bs.sub)} · 1M</div><div class="stat-value ${thCls(bs.now.m)}">${thFmt(bs.now.m)} pp</div></div>
@@ -3233,7 +3237,55 @@ function renderThemesPayload(P) {
   const sc = document.getElementById('th-sc');
   if (TH.ro) TH.ro.disconnect();
   TH.ro = new ResizeObserver(() => thDraw()); TH.ro.observe(sc);
+  document.getElementById('th-run').onclick = thRunStart;
+  thRunPaint();
   thRender(); thSignals(); thAdmin();
+}
+
+// ── Manueller Lauf (5.12.2026): Anfrage in themes/request, der Mac-Dienst (firestore.js watch) rechnet ──
+function thRunListen() {
+  if (TH.reqUnsub) return;
+  TH.reqUnsub = onSnapshot(thRef('themes', 'request'), snap => {
+    const prev = TH.req?.state, r = snap.exists() ? snap.data() : null;
+    TH.req = r;
+    thRunPaint();
+    // nur reagieren, wenn der Lauf in dieser Sitzung ausgelöst oder beobachtet wurde
+    if (!TH.reqSeen || !r || prev === r.state) return;
+    if (r.state === 'done')  { TH.reqSeen = false; showToast(`Themes neu gerechnet · ${r.text || 'fertig'}`, 'success'); initThemes(); }
+    if (r.state === 'error') { TH.reqSeen = false; showToast(`Themes-Lauf fehlgeschlagen: ${r.text || 'unbekannt'}`, 'error'); }
+  }, e => console.warn('themes/request:', e.message));
+}
+async function thRunStart() {
+  if (['pending', 'running'].includes(TH.req?.state) && !thRunStale()) return;
+  TH.reqSeen = true; TH.reqAt = Date.now();
+  try {
+    await setDoc(thRef('themes', 'request'), { state: 'pending', at: serverTimestamp(), text: 'Wartet auf den Mac …', picked: null, finished: null });
+  } catch (e) { TH.reqSeen = false; showToast('Anfrage nicht gespeichert: ' + e.message, 'error'); return; }
+  setTimeout(thRunPaint, 20e3);
+}
+// Anfrage hängt: pending > 20 s (Dienst läuft nicht) oder running > 10 min (Lauf abgebrochen)
+function thRunStale() {
+  const r = TH.req; if (!r) return false;
+  const t = d => d?.toDate ? d.toDate().getTime() : null;
+  if (r.state === 'pending') return Date.now() - (t(r.at) || TH.reqAt || Date.now()) > 20e3;
+  if (r.state === 'running') return Date.now() - (t(r.picked) || Date.now()) > 10 * 60e3;
+  return false;
+}
+function thRunPaint() {
+  const b = document.getElementById('th-run'), st = document.getElementById('th-run-st'); if (!b) return;
+  const r = TH.req, busy = r && ['pending', 'running'].includes(r.state), stale = thRunStale();
+  b.disabled = busy && !stale;
+  b.textContent = busy && !stale ? (r.state === 'pending' ? 'Wartet …' : 'Rechnet …') : 'Jetzt rechnen';
+  clearInterval(TH.reqTick);
+  if (busy && !stale && r.state === 'running') {
+    const t0 = r.picked?.toDate ? r.picked.toDate().getTime() : Date.now();
+    const tick = () => { const s = Math.round((Date.now() - t0) / 1000); st.textContent = `seit ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    tick(); TH.reqTick = setInterval(tick, 1000);
+  } else if (stale && r.state === 'pending') {
+    st.innerHTML = '<span class="c-amber">Der Mac antwortet nicht. Ist er an? Sonst im Terminal: <code>Trading_Tool/themes/run.sh --force</code></span>';
+  } else if (stale) {
+    st.innerHTML = '<span class="c-amber">Lauf meldet sich nicht mehr zurück. Log: themes/run.log</span>';
+  } else st.textContent = '';
 }
 
 const thKey = g => g.sub || g.theme;

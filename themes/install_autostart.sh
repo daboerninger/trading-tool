@@ -24,4 +24,27 @@ cat > "$PLIST" <<PL
 PL
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
-echo "Autostart eingerichtet (Mo–Sa 8:00 + bei Anmeldung). Log: $DIR/run.log"
+
+# Knopf „Jetzt rechnen“: firestore.js watch dauerhaft, Neustart bei Absturz oder Verbindungsabbruch
+NODE="$(command -v node || ls -d $HOME/.nvm/versions/node/*/bin/node 2>/dev/null | sort -V | tail -1)"
+[ -x "$NODE" ] || { echo "node nicht gefunden"; exit 1; }
+WLABEL=local.tradingtool-themes-watch
+WPLIST="$HOME/Library/LaunchAgents/$WLABEL.plist"
+cat > "$WPLIST" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$WLABEL</string>
+  <key>ProgramArguments</key><array><string>$NODE</string><string>$DIR/firestore.js</string><string>watch</string></array>
+  <key>WorkingDirectory</key><string>$DIR</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$(dirname "$NODE"):/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>$DIR/watch.log</string>
+  <key>StandardErrorPath</key><string>$DIR/watch.log</string>
+</dict></plist>
+PL
+launchctl bootout "gui/$(id -u)/$WLABEL" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$WPLIST"
+echo "Autostart eingerichtet (Mo–Sa 8:00 + bei Anmeldung) und Dienst für „Jetzt rechnen“. Logs: $DIR/run.log, $DIR/watch.log"
