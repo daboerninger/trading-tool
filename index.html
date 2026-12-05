@@ -351,6 +351,10 @@
     .th-sigk { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); } .th-sigk .stat-card { padding:12px 14px; } .th-sigk .stat-value { font-size:var(--fs-xl); }
     .th-more summary { cursor:pointer;color:var(--accent);font-size:var(--fs-base);margin:8px 0; }
     .th-dsub { margin:-8px 0 12px; }
+    .th-pickbar { display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;min-height:30px; }
+    .th-pk-list { font-family:'DM Mono',monospace;font-size:var(--fs-base);color:var(--text-dim);user-select:all;word-break:break-word; }
+    .th-pk { display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap; }
+    .th-pk input { width:auto;margin:0;accent-color:var(--accent); }
     .th-headr { display:flex;flex-direction:column;align-items:flex-end;gap:8px; }
     .th-run { display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:420px;text-align:right; }
     @media (max-width: 600px) { .th-headr { align-items:flex-start; } .th-run { justify-content:flex-start;text-align:left; } }
@@ -3138,7 +3142,7 @@ function renderHyperWindows(trades) {
 // Liest themes/latest + themes/status + theme_signals; pflegt settings/themes_config + settings/themes_news.
 // Messobjekte, keine Kandidaten.
 // ═══════════════════════════════════════════════════════════════════════════════
-const TH = { P: null, lv: 'sub', x: 'q', y: 'm', t: 0, sel: null, status: null, signals: [], cfg: null, news: null };
+const TH = { pick: new Set(), P: null, lv: 'sub', x: 'q', y: 'm', t: 0, sel: null, status: null, signals: [], cfg: null, news: null };
 const thEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const thFmt = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',');
 const thD = d => { const [y, m, t] = String(d).split('-'); return `${+t}.${+m}.${y}`; };
@@ -3361,9 +3365,11 @@ function thDetail() {
     <div class="th-hbox">${g.handel?.n ? `<b>Handelbar ${g.handel.n} von ${g.n}</b> · Median nur dieser Titel: 1W ${thFmt(g.handel.w)} · 1M ${thFmt(g.handel.m)} · 3M ${thFmt(g.handel.q)} pp${g.spekulativ ? ' · <span class="th-neg">die Spekulation trägt den Korb, nicht die handelbaren Titel</span>' : ''}` : `<b>Kein Titel handelbar</b> (Kurs &gt; ${TH.P.rules?.handel_preis ?? 10} $ und Umsatz &gt; ${TH.P.rules?.handel_dvol_mio ?? 50} Mio. $) · nur beobachten`}
       <span class="th-small mt-4">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · über 21 EMA ${n.b21} % · über 50 SMA ${n.b50} % · 1M &gt; QQQ ${n.pos} % · Träger ${thEsc(g.traeger.s)} (${thFmt(g.traeger.gap)} pp über Median)</span></div>
     ${thEtfBox(g)}
-    <div class="ox-auto"><table class="th-tbl"><thead><tr><th>Titel</th><th>Kurs</th><th>Umsatz</th><th>1W</th><th>1M</th><th>3M</th><th>&gt;21</th><th>&gt;50</th></tr></thead><tbody>
-    ${g.members.map(r => `<tr class="${r.handel === false ? 'th-dim' : ''}"><td>${thEsc(r.s)}${r.handel ? ' <span class="badge badge-green">handelbar</span>' : ''}<span class="muted">${thEsc(r.name)}</span></td><td>${r.px != null ? r.px.toFixed(2).replace('.', ',') : '—'}</td><td>${r.dv != null ? Math.round(r.dv) + ' Mio.' : '—'}</td><td class="${thCls(r.w)}">${thFmt(r.w)}</td><td class="${thCls(r.m)}">${thFmt(r.m)}</td><td class="${thCls(r.q)}">${thFmt(r.q)}</td><td>${r.a21 ? 'ja' : 'nein'}</td><td>${r.a50 ? 'ja' : 'nein'}</td></tr>`).join('')}
+    <div class="th-pickbar" id="th-pickbar"></div>
+    <div class="ox-auto"><table class="th-tbl"><thead><tr><th><label class="th-pk" title="Alle Titel dieses Korbs an- oder abwählen"><input type="checkbox" id="th-pk-all"> Titel</label></th><th>Kurs</th><th>Umsatz</th><th>1W</th><th>1M</th><th>3M</th><th>&gt;21</th><th>&gt;50</th></tr></thead><tbody>
+    ${g.members.map(r => `<tr class="${r.handel === false ? 'th-dim' : ''}"><td><label class="th-pk"><input type="checkbox" class="th-pk-one" data-s="${thEsc(r.s)}" ${TH.pick.has(r.s) ? 'checked' : ''}> ${thEsc(r.s)}</label>${r.handel ? ' <span class="badge badge-green">handelbar</span>' : ''}<span class="muted">${thEsc(r.name)}</span></td><td>${r.px != null ? r.px.toFixed(2).replace('.', ',') : '—'}</td><td>${r.dv != null ? Math.round(r.dv) + ' Mio.' : '—'}</td><td class="${thCls(r.w)}">${thFmt(r.w)}</td><td class="${thCls(r.m)}">${thFmt(r.m)}</td><td class="${thCls(r.q)}">${thFmt(r.q)}</td><td>${r.a21 ? 'ja' : 'nein'}</td><td>${r.a50 ? 'ja' : 'nein'}</td></tr>`).join('')}
     </tbody></table></div><div class="th-note">Mitglieder: Stand Close ${thD(TH.P.stand)}, Renditen relativ zum QQQ in pp, Umsatz = Ø Dollarvolumen 20 Tage. Handelbar = Kurs über ${TH.P.rules?.handel_preis ?? 10} $ und Umsatz über ${TH.P.rules?.handel_dvol_mio ?? 50} Mio. $ (deine Watchlist-Kriterien). Blass = nur Messobjekt.</div>`;
+  thPickWire(g);
   const nw = (g.news || []).map(x => `<div class="th-news"><b>${thD(x.d)}</b> ${thEsc(x.t)}${x.status === 'auto' ? ' <span class="badge badge-amber">ungeprüft</span>' : ''}<span class="th-small">Vorlauf bis ${thD(x.vor)}: 1W ${thFmt(x.w_vor)} pp, 1M ${thFmt(x.m_vor)} pp · seitdem ${thFmt(x.danach)} pp gg. QQQ · <a href="${thEsc(x.src)}" target="_blank" rel="noopener">Quelle</a></span></div>`).join('');
   const hlRow = h => `<div class="th-hl"><span class="th-small">${thD(h.d)} · ${thEsc(h.pub)} · ${h.tickers.map(thEsc).join(', ')}</span>${h.gemeinsam ? '<span class="badge badge-blue">mehrere Titel</span> ' : ''}<a href="${thEsc(h.url)}" target="_blank" rel="noopener">${thEsc(h.t)}</a></div>`;
   const H = g.headlines || [];
@@ -3387,6 +3393,36 @@ function thEtfBox(g) {
   return `<div class="th-hbox"><b title="Läuft der Korb, während das Theme-ETF flach ist, steckt das Momentum in den Pure Plays. Erklärung unter „Methodik“.">Theme-Ebene ${thEsc(e.s)}</b>${e.deepvue ? ` = Deepvue „${thEsc(e.deepvue)}“` : ' <span class="badge badge-gray" title="nicht gegen den Deepvue-Tracker verifiziert">nicht verifiziert</span>'}${e.eigen ? ' <span class="muted" style="display:inline">(eigener ETF für diesen Korb)</span>' : ''}: 1W ${thFmt(e.w)} · 1M ${thFmt(e.m)} · 3M ${thFmt(e.q)} pp · ${e.weeks}/4 Wochen vor dem QQQ
     <br>Korb minus Theme: 1W ${thFmt(v.w)} · 1M ${thFmt(v.m)} · 3M ${thFmt(v.q)} pp${g.lesart ? ` <span class="badge ${TH_LESART[g.lesart] || 'badge-gray'}">${thEsc(g.lesart)}</span>` : ''}
 </div>`;
+}
+
+// ── Auswahl für Deepvue (5.12.2026): Titel anhaken, auch über mehrere Körbe, und als
+// leerzeichengetrennte Liste in die Zwischenablage legen ──
+function thPickWire(g) {
+  const dm = document.getElementById('th-dm'), all = dm.querySelector('#th-pk-all');
+  const syncAll = () => { const n = g.members.filter(r => TH.pick.has(r.s)).length; all.checked = n === g.members.length; all.indeterminate = n > 0 && n < g.members.length; };
+  dm.querySelectorAll('.th-pk-one').forEach(c => c.onchange = () => { c.checked ? TH.pick.add(c.dataset.s) : TH.pick.delete(c.dataset.s); syncAll(); thPickPaint(); });
+  all.onchange = () => { g.members.forEach(r => all.checked ? TH.pick.add(r.s) : TH.pick.delete(r.s)); dm.querySelectorAll('.th-pk-one').forEach(c => c.checked = all.checked); syncAll(); thPickPaint(); };
+  syncAll(); thPickPaint();
+}
+function thPickPaint() {
+  const el = document.getElementById('th-pickbar'); if (!el) return;
+  const xs = [...TH.pick];
+  if (!xs.length) { el.innerHTML = '<span class="th-small">Titel anhaken, auch aus mehreren Körben, und für Deepvue kopieren.</span>'; return; }
+  el.innerHTML = `<button class="btn btn-primary btn-sm" id="th-pk-copy">${xs.length} Titel kopieren</button><button class="btn btn-ghost btn-sm" id="th-pk-clr">Leeren</button><span class="th-pk-list">${xs.map(thEsc).join(' ')}</span>`;
+  el.querySelector('#th-pk-copy').onclick = async () => {
+    const txt = xs.join(' ');
+    let ok = false;
+    try { await navigator.clipboard.writeText(txt); ok = true; } catch (e) {}
+    if (!ok) {                                   // Fallback, wenn der Browser die Clipboard-API sperrt
+      const ta = Object.assign(document.createElement('textarea'), { value: txt });
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+    }
+    showToast(ok ? `${xs.length} Ticker in der Zwischenablage` : 'Kopieren nicht erlaubt — Liste markieren und mit ⌘C kopieren', ok ? 'success' : 'error');
+  };
+  el.querySelector('#th-pk-clr').onclick = () => { TH.pick.clear(); document.querySelectorAll('.th-pk-one').forEach(c => c.checked = false); const a = document.getElementById('th-pk-all'); if (a) { a.checked = false; a.indeterminate = false; } thPickPaint(); };
 }
 
 function thSignals() {
