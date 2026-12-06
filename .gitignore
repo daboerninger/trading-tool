@@ -19,3 +19,4 @@ themes/.run.lock/
 themes/classify_ref.json
 themes/industry_cache.json
 themes/*.tmp
+themes/industry_scan*.json

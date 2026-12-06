@@ -3541,7 +3541,7 @@ function thQresPaint() {
   const R = TH.qRes;
   if (!R) { el.innerHTML = ''; return; }
   const subsAll = TH.cfg ? Object.entries(TH.cfg.themes).flatMap(([th, s]) => Object.keys(s).map(k => [th, k])) : [];
-  const nHit = R.filter(x => x.gs.length).length;
+  const nHit = R.filter(x => x.gs.length || thCfgSubs(x.s).length).length;
   const head = R.length > 1 ? `<div class="th-small mb-4">${nHit} von ${R.length} Tickern in einem Korb</div>` : '';
   el.innerHTML = head + R.map(x => {
     const lbl = `<b class="text-mono">${thEsc(x.s)}</b>${x.name ? ` <span class="c-muted">${thEsc(x.name)}</span>` : ''}`;
