@@ -136,6 +136,11 @@
     .calc-order { display: flex; flex-direction: column; gap: 8px; }
     .calc-start-row { display: flex; gap: 8px; }
     .calc-start-row input { flex: 1; }
+    .calc-3s-toggle { display: flex; align-items: center; gap: 8px; font-size: var(--fs-base); cursor: pointer; }
+    .calc-3s-box { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card2); }
+    .calc-3s-row { display: grid; grid-template-columns: 64px 1fr 70px; gap: 8px; align-items: center; font-family: 'DM Mono', monospace; font-size: var(--fs-base); }
+    .calc-3s-row input { width: 100%; text-align: right; }
+    .calc-3s-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--fs-sm); }
     .calc-links { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 12px; flex-wrap: wrap; }
     .link-btn { background: none; border: 0; padding: 4px 2px; font: inherit; font-size: var(--fs-base); color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; cursor: pointer; }
     .link-btn:hover { color: var(--accent); }
@@ -956,7 +961,7 @@ const EDGE_SCHWELLE = 4;
 
 let calcState = { edgeCount: 0, edgeStock: 0, edgeMarket: 0, ticker: '', limit: 0, stopp: 0, shares: 0, riskEur: 0,
   entry: 0, lod: 0, riskPerShare: 0, posSize: 0, oneR: 0, fomo: false, depot: 0, riskStufe: 0.5,
-  edgeMulti: 1, multiGrund: '' };
+  edgeMulti: 1, multiGrund: '', split: { q: [0, 0, 0], forShares: -1, edited: false } };
 
 // Gesetzt, solange der Rechner einen BESTEHENDEN Kandidaten bearbeitet (statt einen neuen
 // anzulegen). Der Rechner ist seit 14.8.2026 der einzige Schreibpfad fuer Kandidaten — das
@@ -1156,6 +1161,15 @@ function initCalc() {
             <button type="button" class="btn btn-ghost btn-sm" data-start-et="10:00" title="Open + 30 Min">+30′</button>
           </div>
           <div id="c-start-hint" class="text-muted fs-sm">Open 09:30 ET · ohne Startzeit ist der Kauf ab Börseneröffnung aktiv</div>
+          <!-- 3-Block-Modell (8.12.2026): optional drei angehaengte Stopps mit eigener Stueckzahl -->
+          <label class="calc-3s-toggle"><input type="checkbox" id="c-3s"> 3-Stopp-Modell (−1R / −0,66R / −0,33R)</label>
+          <div class="calc-3s-box" id="c-3s-box" style="display:none">
+            <div class="calc-3s-row text-muted fs-sm"><span>Stufe</span><span>Stopp</span><span>Stück</span></div>
+            <div class="calc-3s-row"><span>−1R</span><span id="c-3s-p0">—</span><input type="number" min="0" step="1" id="c-3s-q0"></div>
+            <div class="calc-3s-row"><span>−0,66R</span><span id="c-3s-p1">—</span><input type="number" min="0" step="1" id="c-3s-q1"></div>
+            <div class="calc-3s-row"><span>−0,33R</span><span id="c-3s-p2">—</span><input type="number" min="0" step="1" id="c-3s-q2"></div>
+            <div class="calc-3s-foot"><span id="c-3s-info">—</span><button type="button" class="btn btn-ghost btn-sm" id="c-3s-reset">Vorschlag</button></div>
+          </div>
           <button class="btn btn-success w-full" id="btn-tws" disabled>An TWS senden (nicht übermittelt)</button>
           <div id="tws-status" class="text-muted" style="font-size:var(--fs-sm);text-align:center">Brücke wird geprüft…</div>
         </div>
@@ -1188,6 +1202,15 @@ function initCalc() {
   });
   ['q-trig','q-h','q-l','q-c'].forEach(id => document.getElementById(id).addEventListener('input', applyQuick));
   document.getElementById('btn-tws').addEventListener('click', sendToTws);
+  const s3 = document.getElementById('c-3s');
+  s3.checked = localStorage.getItem('tt_3stops') === '1';
+  s3.addEventListener('change', () => { localStorage.setItem('tt_3stops', s3.checked ? '1' : '0'); renderStopSplit(); });
+  [0, 1, 2].forEach(i => document.getElementById('c-3s-q' + i).addEventListener('input', () => {
+    calcState.split.q[i] = Math.max(0, Math.floor(+document.getElementById('c-3s-q' + i).value || 0));
+    calcState.split.edited = true;
+    renderStopSplit();
+  }));
+  document.getElementById('c-3s-reset').addEventListener('click', () => { calcState.split.forShares = -1; renderStopSplit(); });
   document.getElementById('c-start-et').addEventListener('input', updateStartHint);
   document.querySelectorAll('[data-start-et]').forEach(b => b.addEventListener('click', () => {
     document.getElementById('c-start-et').value = b.dataset.startEt;
@@ -1430,7 +1453,10 @@ async function sendToTws() {
   if (startEt === null) return showToast('Startzeit: HH:MM zwischen 09:30 und 15:59 US-Zeit (ET)', 'error');
   if (calcState.quick && calcState.quick.close_pos != null && calcState.quick.close_pos < 0.5
       && !confirm('Die 1. Bar schließt in der unteren Hälfte — laut Test kein Trade. Trotzdem anlegen?')) return;
-  const msg = `${ticker}: KAUF ${shares} Stk. · Trigger ${fmt(entry)} · Limit ${fmt(limit)} · Stopp ${fmt(stopp)}`
+  const split = stopSplitPayload();
+  if (split?.error) return showToast('3-Stopp-Modell: ' + split.error, 'error');
+  const stopTxt = split ? 'Stopps ' + split.stops.map(x => `${x.qty}× ${fmt(x.price)}`).join(' / ') : `Stopp ${fmt(stopp)}`;
+  const msg = `${ticker}: KAUF ${shares} Stk. · Trigger ${fmt(entry)} · Limit ${fmt(limit)} · ${stopTxt}`
     + (capped ? `\nKapitalbegrenzt: Risiko ${fmt(riskEurEff)} € statt ${fmt(riskEur)} €` : '')
     + (startEt ? `\nKauf gültig ab ${startEt} US-Zeit (ET) = ${etToLocal(startEt)} Uhr bei dir` : '\nKauf gültig sofort ab Börseneröffnung')
     + '\n\nWird in TWS angelegt, aber NICHT übermittelt.';
@@ -1445,7 +1471,7 @@ async function sendToTws() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ticker, shares, trigger: +entry.toFixed(2), limit: +limit.toFixed(2),
         stop: +stopp.toFixed(2), max_notional: depot > 0 ? depot * posCap / 100 : null, expect_mode: mode,
-        start_et: startEt || null }),
+        start_et: startEt || null, stops: split ? split.stops : null }),
       signal: AbortSignal.timeout(20000),
     });
     const j = await r.json();
@@ -1631,6 +1657,58 @@ function recalc() {
   if (mbar) mbar.textContent = shares > 0
     ? `${shares} Stk. · Risiko ${fmt(capped ? riskEurEff : riskEur)} €${riskAtr > 0 ? ' · R/ATR ' + fmt(riskAtr, 2) : ''}${capped ? ' · Kapitalgrenze' : ''}`
     : 'Entry und Stopp eingeben';
+  renderStopSplit();
+}
+
+// 3-Block-Modell (Jeff Sun, trading_rules.json day_structure_derisking, 8.12.2026):
+// je Block ein eigener Stopp ab dem Kauf. Preise wie stopp_066r/stopp_033r der Position
+// (Stopp + 0,34R bzw. + 0,67R). Vorschlag: Drittel, der Rest zuerst auf die weiteren Stopps
+// (5 → 2/2/1, 4 → 2/1/1, 2 → 1/1/0, 1 → 1/0/0) — die engste Stufe wird am haeufigsten
+// vom Tagesrauschen erwischt, deshalb bekommt sie nie mehr als die anderen.
+function suggestSplit(n) {
+  const b = Math.floor(n / 3), r = n % 3;
+  return [b + (r > 0 ? 1 : 0), b + (r > 1 ? 1 : 0), b];
+}
+function stopLevels() {
+  const { stopp, riskPerShare: rps } = calcState;
+  return stopp > 0 && rps > 0 ? [stopp, stopp + rps * 0.34, stopp + rps * 0.67] : null;
+}
+// Liefert die Stopp-Liste fuer die Bruecke, null = Modell aus, oder { error }.
+function stopSplitPayload() {
+  if (!document.getElementById('c-3s')?.checked) return null;
+  const lv = stopLevels(), q = calcState.split?.q || [];
+  if (!lv) return { error: 'Stopp fehlt' };
+  const sum = q.reduce((a, b) => a + b, 0);
+  if (sum !== calcState.shares) return { error: `Stopp-Stückzahlen ergeben ${sum} statt ${calcState.shares}` };
+  if (lv.some((p, i) => q[i] > 0 && p >= calcState.entry)) return { error: 'Ein Stopp liegt nicht unter dem Trigger — Limit-Puffer zu groß' };
+  return { stops: lv.map((p, i) => ({ price: +p.toFixed(2), qty: q[i] })).filter(x => x.qty > 0) };
+}
+function renderStopSplit() {
+  const box = document.getElementById('c-3s-box');
+  if (!box) return;
+  const on = document.getElementById('c-3s').checked;
+  box.style.display = on ? 'flex' : 'none';
+  if (!calcState.split) calcState.split = { q: [0, 0, 0], forShares: -1, edited: false };
+  const sp = calcState.split, n = calcState.shares || 0;
+  if (sp.forShares !== n) { sp.q = suggestSplit(n); sp.forShares = n; sp.edited = false; }
+  const lv = stopLevels();
+  [0, 1, 2].forEach(i => {
+    document.getElementById('c-3s-p' + i).textContent = lv ? fmt(lv[i]) : '—';
+    const inp = document.getElementById('c-3s-q' + i);
+    if (document.activeElement !== inp) inp.value = sp.q[i];
+  });
+  const info = document.getElementById('c-3s-info');
+  const sum = sp.q.reduce((a, b) => a + b, 0);
+  if (!lv || !n) { info.textContent = 'Entry und Stopp eingeben'; info.style.color = ''; return; }
+  if (sum !== n) { info.textContent = `Summe ${sum} statt ${n} Stück`; info.style.color = 'var(--red)'; return; }
+  if (lv.some((p, i) => sp.q[i] > 0 && p >= calcState.entry)) {
+    info.textContent = 'Stopp über dem Trigger — Limit-Puffer zu groß'; info.style.color = 'var(--red)'; return;
+  }
+  // Verlust, wenn alle Bloecke ausgeloest werden — in R und Euro
+  const rAll = (sp.q[0] * 1 + sp.q[1] * 0.66 + sp.q[2] * 0.33) / n;
+  info.style.color = '';
+  info.textContent = `${sp.edited ? 'eigene Aufteilung' : 'Vorschlag'} · alle ausgelöst: −${fmt(rAll, 2)}R = ${fmt(rAll * n * calcState.riskPerShare)} €`
+    + (n < 3 ? ' · unter 3 Stück nicht voll aufteilbar' : '');
 }
 
 // Ø Dollar-Volumen 20d in Mio. $ (seit 14.11.2026). Leer = null, nicht 0 —

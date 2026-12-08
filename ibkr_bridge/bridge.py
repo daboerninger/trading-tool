@@ -16,6 +16,9 @@ nicht zum verbundenen TWS, wird abgelehnt.
 Das Trading Tool schickt per POST an http://127.0.0.1:8765/order:
   {"ticker": "DOCU", "shares": 12, "trigger": 81.40, "limit": 81.60,
    "stop": 79.10, "stop_limit": null, "max_notional": 450, "start_et": "09:40"}
+stops (optional, 3-Block-Modell, 8.12.2026) = Liste [{"price": 79.10, "qty": 4}, ...]:
+mehrere angehängte Stopps mit eigener Stückzahl; Summe = shares, alle unter dem Trigger,
+keiner unter dem harten Stopp "stop". Fehlt die Liste, gilt wie bisher ein Stopp über alles.
 start_et (optional) = Uhrzeit in US-Ostküstenzeit, ab der der Kauf aktiv wird
 (TWS „Good After Time“). Leer = sofort ab Börseneröffnung.
 """
@@ -43,9 +46,11 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, help="nur diesen TWS-Port versuchen (sonst 7497, dann 7496)")
 ap.add_argument("--dry-run", action="store_true", help="ohne TWS, nur prüfen")
 ap.add_argument("--client-id", type=int, default=17)
+ap.add_argument("--http-port", type=int, default=HTTP_PORT, help="HTTP-Port der Brücke (Tests: anderer Port)")
 ap.add_argument("--allow-origin", action="append", default=[], help="zusätzliche erlaubte Seite (Tests)")
 args = ap.parse_args()
 ALLOWED_ORIGINS |= set(args.allow_origin)
+HTTP_PORT = args.http_port
 PORTS = [args.port] if args.port else [7497, 7496]
 
 ib = None
@@ -81,6 +86,25 @@ def check(o):
     mx = o.get("max_notional")
     if mx not in (None, "") and n * lim > float(mx) * 1.001:
         err.append(f"Positionswert {n * lim:.0f} über der Kapitalgrenze {float(mx):.0f}")
+    stops = None
+    raw_stops = o.get("stops")
+    if raw_stops not in (None, [], ""):
+        try:
+            stops = [(float(s["price"]), int(s["qty"])) for s in raw_stops]
+        except Exception:
+            return None, ["Stopp-Liste ungültig (je Eintrag price und qty)"]
+        stops = [(p, q) for p, q in stops if q != 0]
+        if not 1 <= len(stops) <= 3:
+            err.append("1 bis 3 Stopps erlaubt")
+        if any(q < 0 for _, q in stops):
+            err.append("Stückzahl je Stopp muss ≥ 0 sein")
+        if sum(q for _, q in stops) != n:
+            err.append(f"Stopp-Stückzahlen ergeben {sum(q for _, q in stops)} statt {n}")
+        if any(not (stp - 0.005 <= p < trig) for p, _ in stops):
+            err.append("Jeder Stopp muss zwischen hartem Stopp und Trigger liegen")
+        if sl is not None:
+            err.append("Mehrere Stopps nur ohne Stopp-Limit")
+        stops = sorted(stops, key=lambda x: x[0])   # tiefster (−1R) zuerst
     gat, gat_txt = None, None
     start = str(o.get("start_et") or "").strip()
     if start:
@@ -95,7 +119,8 @@ def check(o):
             err.append("Startzeit muss HH:MM zwischen 09:30 und 15:59 US-Zeit (ET) sein")
     r = lambda x: round(x, 2) if x >= 1 else round(x, 4)
     return dict(ticker=t, shares=n, trigger=r(trig), limit=r(lim), stop=r(stp),
-                stop_limit=r(sl) if sl else None, good_after=gat, good_after_txt=gat_txt), err
+                stop_limit=r(sl) if sl else None, stops=[(r(p), q) for p, q in stops] if stops else None,
+                good_after=gat, good_after_txt=gat_txt), err
 
 
 def session_day_et():
@@ -137,7 +162,9 @@ def current_mode():
 
 
 def place(o):
-    """Bracket: Kauf STP LMT (DAY) + angehängter Stopp (GTC), alles transmit=False."""
+    """Bracket: Kauf STP LMT (DAY) + angehängte(r) Stopp(s) (GTC), alles transmit=False.
+    Mit o["stops"] je Block ein eigener Verkaufs-Stopp mit eigener Stückzahl (3-Block-Modell).
+    Bewusst KEINE OCA-Gruppe: jeder Block wird unabhängig ausgelöst."""
     with ib_lock:
         ensure_connected()
         c = Stock(o["ticker"], "SMART", "USD")
@@ -151,18 +178,22 @@ def place(o):
             # am Kauf und wird ohnehin erst nach dessen Ausführung scharf.
             parent.goodAfterTime = o["good_after"]
         parent.orderId = ib.client.getReqId()
-        if o["stop_limit"]:
-            child = Order(action="SELL", orderType="STP LMT", auxPrice=o["stop"], lmtPrice=o["stop_limit"])
+        children = []
+        if o.get("stops"):
+            for price, qty in o["stops"]:
+                children.append(Order(action="SELL", orderType="STP", auxPrice=price, totalQuantity=qty))
+        elif o["stop_limit"]:
+            children.append(Order(action="SELL", orderType="STP LMT", auxPrice=o["stop"], lmtPrice=o["stop_limit"],
+                                  totalQuantity=o["shares"]))
         else:
-            child = Order(action="SELL", orderType="STP", auxPrice=o["stop"])
-        child.totalQuantity = o["shares"]
-        child.tif = "GTC"
-        child.parentId = parent.orderId
-        child.transmit = False
-        t1 = ib.placeOrder(c, parent)
-        t2 = ib.placeOrder(c, child)
+            children.append(Order(action="SELL", orderType="STP", auxPrice=o["stop"], totalQuantity=o["shares"]))
+        for ch in children:
+            ch.tif = "GTC"
+            ch.parentId = parent.orderId
+            ch.transmit = False
+        trades = [ib.placeOrder(c, parent)] + [ib.placeOrder(c, ch) for ch in children]
         ib.sleep(1.0)
-        return [t1.order.orderId, t2.order.orderId]
+        return [t.order.orderId for t in trades]
 
 
 class H(BaseHTTPRequestHandler):
@@ -223,8 +254,12 @@ class H(BaseHTTPRequestHandler):
         if exp and exp != mode:
             print("ABGELEHNT Modus", exp, "erwartet, verbunden", mode, flush=True)
             return self._json(409, {"ok": False, "error": f"Tool zeigte {exp}, verbunden ist aber {mode} — Seite neu prüfen"})
+        if o.get("stops"):
+            stop_txt = "STOPPS " + " / ".join(f"{q}× STP {p}" for p, q in o["stops"]) + " GTC"
+        else:
+            stop_txt = f"STOPP {'STP LMT ' + str(o['stop']) + '/' + str(o['stop_limit']) if o['stop_limit'] else 'STP ' + str(o['stop'])} GTC"
         text = (f"{o['ticker']}: KAUF {o['shares']} STP LMT {o['trigger']}/{o['limit']} DAY"
-                f" · STOPP {'STP LMT ' + str(o['stop']) + '/' + str(o['stop_limit']) if o['stop_limit'] else 'STP ' + str(o['stop'])} GTC"
+                f" · {stop_txt}"
                 + (f" · {o['good_after_txt']}" if o.get("good_after_txt") else ""))
         if args.dry_run:
             print("TROCKENLAUF", text, flush=True)
