@@ -1455,11 +1455,17 @@ async function sendToTws() {
       && !confirm('Die 1. Bar schließt in der unteren Hälfte — laut Test kein Trade. Trotzdem anlegen?')) return;
   const split = stopSplitPayload();
   if (split?.error) return showToast('3-Stopp-Modell: ' + split.error, 'error');
-  const stopTxt = split ? 'Stopps ' + split.stops.map(x => `${x.qty}× ${fmt(x.price)}`).join(' / ') : `Stopp ${fmt(stopp)}`;
+  // Variante B (10.12.2026): TWS macht aus mehreren angehängten Stopps volle Stückzahl + OCA-Gruppe.
+  // Die Brücke hängt deshalb EINEN Stopp über alles an und teilt nach dem Kauf selbst auf.
+  const stopTxt = split
+    ? `Stopp ${fmt(stopp)} über alle ${shares} Stk.\nNach dem Kauf teilt die Brücke auf und übermittelt selbst: `
+      + split.stops.map(x => `${x.qty}× ${fmt(x.price)}`).join(' / ')
+      + '\n(Läuft TWS oder Brücke dann nicht, bleibt der Stopp über alles stehen.)'
+    : `Stopp ${fmt(stopp)}`;
   const msg = `${ticker}: KAUF ${shares} Stk. · Trigger ${fmt(entry)} · Limit ${fmt(limit)} · ${stopTxt}`
     + (capped ? `\nKapitalbegrenzt: Risiko ${fmt(riskEurEff)} € statt ${fmt(riskEur)} €` : '')
     + (startEt ? `\nKauf gültig ab ${startEt} US-Zeit (ET) = ${etToLocal(startEt)} Uhr bei dir` : '\nKauf gültig sofort ab Börseneröffnung')
-    + '\n\nWird in TWS angelegt, aber NICHT übermittelt.';
+    + '\n\nKauf wird in TWS angelegt, aber NICHT übermittelt.';
   await checkBridge();
   const mode = calcState.bridgeMode;
   if (!mode) return showToast('TWS nicht erreichbar — TWS gestartet?', 'error');

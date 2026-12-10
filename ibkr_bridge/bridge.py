@@ -3,6 +3,8 @@
 Nimmt eine Order aus dem Trading Tool entgegen und legt sie in TWS als
 Bracket-Order an — mit transmit=False. Die Order erscheint im TWS-Orderfenster,
 geht aber NICHT an die Börse. Übermitteln musst du selbst in TWS.
+Einzige Ausnahme (Variante B, 10.12.2026): nach dem Fill übermittelt die Brücke die
+Block-Stopps des 3-Stopp-Modells selbst (splitter.py). Ausschalten: --no-split.
 
 Start:   ./start.sh            (erkennt selbst, welches TWS läuft: Paper 7497 oder Live 7496)
          ./start.sh --port 7497  (nur diesen Port)
@@ -16,9 +18,12 @@ nicht zum verbundenen TWS, wird abgelehnt.
 Das Trading Tool schickt per POST an http://127.0.0.1:8765/order:
   {"ticker": "DOCU", "shares": 12, "trigger": 81.40, "limit": 81.60,
    "stop": 79.10, "stop_limit": null, "max_notional": 450, "start_et": "09:40"}
-stops (optional, 3-Block-Modell, 8.12.2026) = Liste [{"price": 79.10, "qty": 4}, ...]:
-mehrere angehängte Stopps mit eigener Stückzahl; Summe = shares, alle unter dem Trigger,
-keiner unter dem harten Stopp "stop". Fehlt die Liste, gilt wie bisher ein Stopp über alles.
+stops (optional, 3-Block-Modell) = Liste [{"price": 79.10, "qty": 4}, ...]; Summe = shares,
+alle unter dem Trigger, keiner unter dem harten Stopp "stop".
+⭐ Variante B (10.12.2026): TWS gibt angehängten Stopps immer die volle Stückzahl und legt
+mehrere in eine OCA-Gruppe (AZTA 9.12.). Deshalb hängt die Brücke nur EINEN Stopp über alle
+Stück an "stop" (−1R) und merkt sich die Blöcke in plans.json. Nach dem Fill teilt sie selbst
+auf und ÜBERMITTELT die Block-Stopps (splitter.py) — Freigabe Daniel 10.12.2026, nur Schutz-Stopps.
 start_et (optional) = Uhrzeit in US-Ostküstenzeit, ab der der Kauf aktiv wird
 (TWS „Good After Time“). Leer = sofort ab Börseneröffnung.
 """
@@ -27,6 +32,7 @@ import json
 import math
 import sys
 import threading
+import time as clock
 from datetime import datetime, time, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from zoneinfo import ZoneInfo
@@ -48,16 +54,41 @@ ap.add_argument("--dry-run", action="store_true", help="ohne TWS, nur prüfen")
 ap.add_argument("--client-id", type=int, default=17)
 ap.add_argument("--http-port", type=int, default=HTTP_PORT, help="HTTP-Port der Brücke (Tests: anderer Port)")
 ap.add_argument("--allow-origin", action="append", default=[], help="zusätzliche erlaubte Seite (Tests)")
+ap.add_argument("--plans", help="Plan-Datei (Tests); Standard plans.json neben bridge.py")
+ap.add_argument("--no-split", action="store_true", help="Aufteilung nach dem Fill ausschalten (dann bleibt ein Stopp über alles)")
 args = ap.parse_args()
 ALLOWED_ORIGINS |= set(args.allow_origin)
 HTTP_PORT = args.http_port
 PORTS = [args.port] if args.port else [7497, 7496]
 
+from splitter import Plans, Splitter, WARTEN, now_txt  # noqa: E402
+
 ib = None
 ib_lock = threading.Lock()
+Stock = Order = None
 if not args.dry_run:
     from ib_insync import IB, Stock, Order  # noqa: E402
     ib = IB()
+plans = Plans(args.plans) if args.plans else Plans()
+
+
+def tws_orders():
+    """Orderstand, wie TWS ihn führt — über eine EIGENE Nur-Lese-Verbindung (clientId + 50).
+    Nur so sind von TWS gesetzte Felder (OCA-Gruppe) sichtbar; das eigene ib-Objekt zeigt sie nicht."""
+    r = IB()
+    try:
+        r.connect("127.0.0.1", ib.client.port, clientId=args.client_id + 50, timeout=6, readonly=True)
+        r.reqAllOpenOrders()
+        r.sleep(1.0)
+        return [dict(orderId=t.order.orderId, clientId=t.order.clientId, qty=t.order.totalQuantity,
+                     aux=t.order.auxPrice, oca=t.order.ocaGroup, status=t.orderStatus.status)
+                for t in r.openTrades()]
+    finally:
+        r.disconnect()
+
+
+splitter = Splitter(ib, plans, args.client_id, log=lambda m: print(f"{now_txt()} {m}", flush=True),
+                    Order=Order, Stock=Stock, reader=tws_orders) if ib else None
 
 
 def check(o):
@@ -162,9 +193,8 @@ def current_mode():
 
 
 def place(o):
-    """Bracket: Kauf STP LMT (DAY) + angehängte(r) Stopp(s) (GTC), alles transmit=False.
-    Mit o["stops"] je Block ein eigener Verkaufs-Stopp mit eigener Stückzahl (3-Block-Modell).
-    Bewusst KEINE OCA-Gruppe: jeder Block wird unabhängig ausgelöst."""
+    """Bracket: Kauf STP LMT (DAY) + EIN angehängter Stopp (GTC), alles transmit=False.
+    Mit o["stops"] (3-Block-Modell) zusätzlich ein Plan in plans.json — aufgeteilt wird nach dem Fill."""
     with ib_lock:
         ensure_connected()
         c = Stock(o["ticker"], "SMART", "USD")
@@ -180,8 +210,8 @@ def place(o):
         parent.orderId = ib.client.getReqId()
         children = []
         if o.get("stops"):
-            for price, qty in o["stops"]:
-                children.append(Order(action="SELL", orderType="STP", auxPrice=price, totalQuantity=qty))
+            # Variante B: EIN Stopp über alles am harten Stopp; Aufteilung erst nach dem Fill (splitter.py)
+            children.append(Order(action="SELL", orderType="STP", auxPrice=o["stop"], totalQuantity=o["shares"]))
         elif o["stop_limit"]:
             children.append(Order(action="SELL", orderType="STP LMT", auxPrice=o["stop"], lmtPrice=o["stop_limit"],
                                   totalQuantity=o["shares"]))
@@ -193,7 +223,12 @@ def place(o):
             ch.transmit = False
         trades = [ib.placeOrder(c, parent)] + [ib.placeOrder(c, ch) for ch in children]
         ib.sleep(1.0)
-        return [t.order.orderId for t in trades]
+        ids = [t.order.orderId for t in trades]
+        if o.get("stops") and len(o["stops"]) > 1 and not args.no_split:
+            plans.add({"ticker": o["ticker"], "parent_id": ids[0], "child_id": ids[1], "shares": o["shares"],
+                       "hard_stop": o["stop"], "blocks": [[p, q] for p, q in o["stops"]], "port": ib.client.port,
+                       "created": now_txt(), "status": WARTEN, "log": []})
+        return ids
 
 
 class H(BaseHTTPRequestHandler):
@@ -230,7 +265,9 @@ class H(BaseHTTPRequestHandler):
             mode, port = current_mode()
         except Exception as e:
             return self._json(200, {"ok": True, "mode": None, "tws": False, "error": str(e)[:200]})
-        self._json(200, {"ok": True, "mode": mode, "tws": True if port else None, "port": port})
+        waiting = [f"{p['ticker']} ({p['shares']} Stk.)" for p in plans.waiting()]
+        self._json(200, {"ok": True, "mode": mode, "tws": True if port else None, "port": port,
+                         "split": bool(ib) and not args.no_split, "plans_waiting": waiting})
 
     def do_POST(self):
         if self.path != "/order":
@@ -254,8 +291,11 @@ class H(BaseHTTPRequestHandler):
         if exp and exp != mode:
             print("ABGELEHNT Modus", exp, "erwartet, verbunden", mode, flush=True)
             return self._json(409, {"ok": False, "error": f"Tool zeigte {exp}, verbunden ist aber {mode} — Seite neu prüfen"})
-        if o.get("stops"):
-            stop_txt = "STOPPS " + " / ".join(f"{q}× STP {p}" for p, q in o["stops"]) + " GTC"
+        if o.get("stops") and not args.no_split:
+            stop_txt = (f"STOPP STP {o['stop']} GTC über {o['shares']} · nach dem Kauf Aufteilung "
+                        + " / ".join(f"{q}× {p}" for p, q in o["stops"]))
+        elif o.get("stops"):
+            stop_txt = f"STOPP STP {o['stop']} GTC über {o['shares']} (Aufteilung aus — selbst in TWS)"
         else:
             stop_txt = f"STOPP {'STP LMT ' + str(o['stop']) + '/' + str(o['stop_limit']) if o['stop_limit'] else 'STP ' + str(o['stop'])} GTC"
         text = (f"{o['ticker']}: KAUF {o['shares']} STP LMT {o['trigger']}/{o['limit']} DAY"
@@ -275,10 +315,35 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"IBKR-Brücke · {'TROCKENLAUF' if args.dry_run else 'TWS-Ports ' + '/'.join(map(str, PORTS))} · http://{HOST}:{HTTP_PORT}", flush=True)
-    print("Orders werden NUR angelegt (transmit=False). Übermitteln in TWS selbst. Beenden: Ctrl+C", flush=True)
+    print("Kauforders werden NUR angelegt (transmit=False) — übermitteln in TWS selbst. Beenden: Ctrl+C", flush=True)
+    print("Aufteilung nach dem Fill: " + ("AUS (Trockenlauf)" if not ib else "AUS (--no-split)" if args.no_split else "AN — Block-Stopps werden nach dem Kauf selbst übermittelt"), flush=True)
+    if plans.waiting():
+        print("Offene Aufteilungen: " + ", ".join(f"{p['ticker']} ({p['shares']})" for p in plans.waiting()), flush=True)
+    srv = HTTPServer((HOST, HTTP_PORT), H)
+    srv.timeout = 0.5
+    next_tick, next_connect = 0.0, 0.0
     try:
         # einthreadig: ib_insync braucht seinen Event-Loop im Hauptthread
-        HTTPServer((HOST, HTTP_PORT), H).serve_forever()
+        while True:
+            srv.handle_request()
+            if ib is None:
+                continue
+            if ib.isConnected():
+                ib.sleep(0.05)          # Nachrichten von TWS verarbeiten (Ausführungen, Status)
+            now = clock.monotonic()
+            if args.no_split or now < next_tick or not plans.waiting():
+                continue
+            next_tick = now + 10
+            if not ib.isConnected() and now < next_connect:
+                continue
+            try:
+                with ib_lock:
+                    ensure_connected()
+                    splitter.tick()
+            except Exception as e:
+                next_connect = now + 60     # TWS aus: nicht alle 10 s neu versuchen
+                if ib.isConnected():
+                    print(f"{now_txt()} AUFTEILUNG Fehler: {e}", flush=True)
     except KeyboardInterrupt:
         pass
     finally:

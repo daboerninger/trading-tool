@@ -29,19 +29,40 @@ Warum ET und nicht MEZ: Europa und die USA stellen die Uhr an verschiedenen Tage
 ist immer 09:40 ET, aber nicht immer 15:40 MEZ. Datum = heutiger US-Handelstag (nach 16:00 ET bzw.
 am Wochenende der nächste Wochentag; US-Feiertage kennt die Brücke nicht).
 
-## 3-Stopp-Modell (seit 8.12.2026, optional)
-Schalter „3-Stopp-Modell" im Rechner über „An TWS senden" (wird lokal gemerkt). Dann hängt die Brücke
-statt eines Stopps bis zu **drei Verkaufs-Stopps (STP, GTC)** mit eigener Stückzahl an den Kauf:
-−1R (= harter Stopp), −0,66R, −0,33R — Preise wie `stopp_066r` / `stopp_033r` der Position.
-Bewusst **ohne OCA-Gruppe**: jeder Block wird für sich ausgelöst (3-Block-Modell, `trading_rules.json`
-→ `day_structure_derisking`).
-Vorschlag der Stückzahlen: Drittel, Rest zuerst auf die weiteren Stopps (5 → 2/2/1, 4 → 2/1/1,
-2 → 1/1/0, 1 → 1/0/0); im Rechner überschreibbar, „Vorschlag" setzt zurück. Die Zeile darunter zeigt
-den Verlust, wenn alle Blöcke ausgelöst werden.
-Die Brücke lehnt ab: Summe ≠ Stückzahl, ein Stopp über dem Trigger oder unter dem harten Stopp,
-mehr als drei Stopps, Kombination mit Stopp-Limit.
-⚠️ **Teilausführung des Kaufs mit mehreren Stopps vor dem ersten Live-Einsatz im Paper-Konto testen**
-— bei einem einzelnen Stopp passt TWS die Stückzahl an, bei mehreren ist das nicht geprüft.
+## 3-Stopp-Modell — Variante B (seit 10.12.2026)
+Schalter „3-Stopp-Modell" im Rechner über „An TWS senden" (wird lokal gemerkt). Blöcke: −1R (= harter Stopp),
+−0,66R, −0,33R; Stückzahl-Vorschlag Drittel, Rest zuerst auf die tieferen Stopps (5 → 2/2/1), überschreibbar.
+
+**Warum nicht mehr drei angehängte Stopps:** TWS gibt angehängten Stopps immer die Stückzahl der Kauforder und
+legt mehrere in eine **OCA-Gruppe (Typ 3)** — aus 1/1/1 wurde bei AZTA am 9.12. 3/3/3, der engste Stopp hätte
+alles verkauft. Von Hand auf 1/1/1 korrigiert, kürzt der erste Fill die anderen auf 0 → ungeschützte Stück.
+
+**Ablauf jetzt:**
+1. Die Brücke legt den Kauf plus **einen** angehängten Stopp über **alle** Stück am −1R-Stopp an (nicht
+   übermittelt — du übermittelst wie bisher) und merkt sich die Blöcke in `plans.json`.
+2. Ab dem Fill schützt dieser Stopp jedes Stück, auch wenn Laptop/TWS/Brücke nicht laufen.
+3. Sieht die Brücke den Fill (alle 10 s, solange ein Plan wartet), teilt sie auf **und übermittelt selbst**:
+   zuerst den −1R-Stopp auf seinen Block verkleinern, dann −0,66R / −0,33R als eigenständige STP-GTC-Orders
+   ohne OCA. Nie liegen mehr Stück in Stopps als im Depot.
+4. Kontrolle über eine eigene Nur-Lese-Verbindung (clientId 67): Stückzahlen, aktiv, keine OCA-Gruppe.
+   Passt etwas nicht → Rückbau auf einen Stopp über alles, Eintrag im Log.
+
+**Freigabe Daniel 10.12.2026:** nur diese Schutz-Stopps, nur zu den mitgesendeten Preisen. Keine Käufe,
+keine Preisänderungen, kein Nachziehen.
+
+| Fall | Verhalten |
+|---|---|
+| Teilausführung | wartet, bis der Kauf zu ist; teilt dann die gekauften Stück auf |
+| Kauf verfällt / storniert | Plan „verfallen", nichts passiert |
+| Laptop/TWS aus beim Fill | −1R-Stopp über alles schützt; Aufteilung beim nächsten Verbinden |
+| Kurs schon unter einem Block | dieser Block bleibt beim −1R-Stopp (nie sofort verkaufen) |
+| kein Echtzeitkurs (Abo, nachts) | Aufteilung wartet |
+| Depot zeigt weniger als gekauft | 5 Min. warten, dann „abgebrochen", nichts angefasst |
+| Stopp von Hand geändert / ausgelöst | „abgebrochen", nichts angefasst |
+
+Ausschalten: Brücke mit `--no-split` starten — dann bleibt es bei einem Stopp über alles.
+Offene Pläne: `/status` (Feld `plans_waiting`) oder `plans.json`. Tests: `.venv/bin/python -m unittest test_splitter -v`.
+⚠️ **Vor dem ersten Live-Einsatz im Paper-Konto testen** (voller Fill und Teilausführung).
 Test ohne TWS: `python3 bridge.py --dry-run --http-port 8766 --allow-origin http://localhost:8777`.
 
 ## Sicherungen
