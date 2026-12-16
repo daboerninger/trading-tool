@@ -3460,9 +3460,11 @@ function thDraw() {
   const W = sc.clientWidth, H = sc.clientHeight, small = W < 520; if (!W || !H) return;
   const m = { l: 48, r: 12, t: 12, b: 30 };
   const pts = thVis().map(g => ({ g, h: thAt(g, TH.t) })).filter(p => p.h && p.h[TH.x] != null && p.h[TH.y] != null);
-  const all = thVis().flatMap(g => g.hist);
-  const ext = k => { const v = all.map(h => h[k]).filter(v => v != null); const a = Math.min(0, ...v), b = Math.max(0, ...v), p = (b - a) * .06; return [a - p, b + p]; };
-  const [x0, x1] = ext(TH.x), [y0, y1] = ext(TH.y);
+  // Achsen auf den angezeigten Wochenstand skaliert (16.12.2026: vorher über die ganze Historie, rechts blieb viel leerer Platz).
+  // Rechts/oben mehr Rand, damit die Beschriftungen der Spitzenreiter Platz haben; 0 (QQQ) bleibt immer sichtbar.
+  const ext = (k, lo, hi) => { const v = pts.map(p => p.h[k]); const a = Math.min(0, ...v), b = Math.max(0, ...v), d = (b - a) || 1; return [a - d * lo, b + d * hi]; };
+  if (!pts.length) { sc.innerHTML = ''; return; }
+  const [x0, x1] = ext(TH.x, .06, .06), [y0, y1] = ext(TH.y, .06, .1);
   const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
   const tick = (a, b) => { const raw = (b - a) / (small ? 4 : 7), p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].map(k => k * p).find(k => k >= raw), o = []; for (let v = Math.ceil(a / s) * s; v <= b; v += s) o.push(Math.round(v * 1e6) / 1e6); return o; };
   let s = `<rect x="${X(x0)}" y="${Y(0)}" width="${X(x1) - X(x0)}" height="${Y(y0) - Y(0)}" fill="var(--red-dim)" opacity=".35"/>`;
