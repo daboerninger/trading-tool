@@ -3346,7 +3346,7 @@ function renderThemesPayload(P) {
           <label class="th-small hstack">y <select id="th-ay">${Object.entries(TH_AX).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
         </div>
         <div class="th-fig"><svg id="th-sc" role="img" aria-label="Streudiagramm der Körbe"></svg></div>
-        <div class="th-time"><label for="th-tm">Woche</label><input id="th-tm" type="range" min="0" max="${P.dates.length - 1}" step="1" value="${TH.t}"><output id="th-tmo"></output></div>
+        <div class="th-time"><label for="th-tm">Tag</label><input id="th-tm" type="range" min="0" max="${P.dates.length - 1}" step="1" value="${TH.t}"><output id="th-tmo"></output></div>
         <div class="th-warn" id="th-warn"></div>
       </div>
       <div class="card"><div class="card-title" id="th-lt">Rangliste</div>
@@ -3361,7 +3361,7 @@ function renderThemesPayload(P) {
 
   const ex = Object.entries(P.excluded || {}).map(([k, v]) => `${k} (${v})`).join(' · ');
   const nae = (P.naeherung || []).length ? ` Schlusskurs aus Stundenkerzen genähert: ${P.naeherung.join(', ')}.` : '';
-  document.getElementById('th-foot').innerHTML = `<p>Läuft ein Korb, während sein Theme-ETF flach ist, steckt das Momentum in den Pure Plays (so lief PQC vor der NSA-Meldung). Lesart „Korb minus Theme“ nach 1M relativ zum QQQ; „führt“ bzw. „hinter“ ab 10 pp Abstand.</p><p class="mt-8">Quelle: Yahoo-Tagesbars, selbst gerechnet, nur abgeschlossene Handelstage. 1W/1M/3M = 5/21/63 Handelstage. Wochen = Median-1W > QQQ in 4 nicht überlappenden Wochen. Punktgröße = Titelzahl, Deckkraft = Anteil über 50 SMA. Ausgeschlossen: ${thEsc(ex) || 'keine'}. Nicht geladen: ${(P.errors || []).length ? thEsc(P.errors.map(e => e.split(':')[0]).join(', ')) : 'keine'}.${thEsc(nae)} Gerechnet ${thEsc(P.erzeugt)}. Automatischer Lauf Mo–Sa 8:00 und bei jeder Anmeldung.</p>`;
+  document.getElementById('th-foot').innerHTML = `<p>Läuft ein Korb, während sein Theme-ETF flach ist, steckt das Momentum in den Pure Plays (so lief PQC vor der NSA-Meldung). Lesart „Korb minus Theme“ nach 1M relativ zum QQQ; „führt“ bzw. „hinter“ ab 10 pp Abstand.</p><p class="mt-8">Quelle: Yahoo-Tagesbars, selbst gerechnet, nur abgeschlossene Handelstage. 1W/1M/3M = 5/21/63 Handelstage. Wochen = Median-1W > QQQ in 4 nicht überlappenden Wochen. Punktgröße = Titelzahl, Deckkraft = Anteil über 50 SMA. Ausgeschlossen: ${thEsc(ex) || 'keine'}. Nicht geladen: ${(P.errors || []).length ? thEsc(P.errors.map(e => e.split(':')[0]).join(', ')) : 'keine'}.${thEsc(nae)} Gerechnet ${thEsc(P.erzeugt)}. Automatischer Lauf Mo–Fr 22:30 nach US-Schluss (schläft der Mac, beim Aufwachen) und bei jeder Anmeldung.</p>`;
   const save = () => { try { localStorage.setItem('tt_themes_view', JSON.stringify({ lv: TH.lv, x: TH.x, y: TH.y })); } catch (e) {} };
   const ax = document.getElementById('th-ax'), ay = document.getElementById('th-ay');
   ax.value = TH.x; ay.value = TH.y;
@@ -3446,10 +3446,10 @@ function thRender() {
   document.querySelectorAll('.th-seg button').forEach(b => b.classList.toggle('on', b.dataset.lv === TH.lv));
   document.getElementById('th-tmo').textContent = thD(d);
   const seit = P.groups.filter(g => g.seit).map(g => g.seit).sort()[0];
-  // T1 (4.12.2026): in der aktuellen Woche nur grauer Hinweis; gelb erst, wenn man in die Vergangenheit schiebt
+  // T1 (4.12.2026): am aktuellen Tag nur grauer Hinweis; gelb erst, wenn man in die Vergangenheit schiebt
   const wn = document.getElementById('th-warn'), last = TH.t === P.dates.length - 1;
   wn.textContent = seit && d < seit
-    ? (last ? `Die Körbe gibt es erst seit ${thD(seit)}; ältere Wochen sind Rückschau mit heutiger Besetzung.`
+    ? (last ? `Die Körbe gibt es erst seit ${thD(seit)}; ältere Tage sind Rückschau mit heutiger Besetzung.`
             : `Rückschau: Die Körbe gibt es seit ${thD(seit)}. Ihre Mitglieder wurden mit heutigem Wissen gewählt, Werte davor sind geschönt.`) : '';
   wn.classList.toggle('alt', !!(seit && d < seit && !last));
   thDraw(); thRank(); thDetail();
@@ -3460,7 +3460,7 @@ function thDraw() {
   const W = sc.clientWidth, H = sc.clientHeight, small = W < 520; if (!W || !H) return;
   const m = { l: 48, r: 12, t: 12, b: 30 };
   const pts = thVis().map(g => ({ g, h: thAt(g, TH.t) })).filter(p => p.h && p.h[TH.x] != null && p.h[TH.y] != null);
-  // Achsen auf den angezeigten Wochenstand skaliert (16.12.2026: vorher über die ganze Historie, rechts blieb viel leerer Platz).
+  // Achsen auf den angezeigten Tag skaliert (16.12.2026: vorher über die ganze Historie, rechts blieb viel leerer Platz).
   // Rechts/oben mehr Rand, damit die Beschriftungen der Spitzenreiter Platz haben; 0 (QQQ) bleibt immer sichtbar.
   const ext = (k, lo, hi) => { const v = pts.map(p => p.h[k]); const a = Math.min(0, ...v), b = Math.max(0, ...v), d = (b - a) || 1; return [a - d * lo, b + d * hi]; };
   if (!pts.length) { sc.innerHTML = ''; return; }
@@ -3804,7 +3804,7 @@ function thAdmin() {
   const T = TH.cfg.themes, R = TH.cfg.rules || {};
   const subsAll = Object.entries(T).flatMap(([th, s]) => Object.keys(s).map(k => [th, k]));
   el.innerHTML = `
-    <div class="th-note mt-8">Änderungen wirken beim nächsten Lauf (Mo–Sa 8:00 oder bei Anmeldung). Sofort: im Terminal <code>Trading_Tool/themes/run.sh --force</code>. Ändert sich ein Korb, beginnt sein „seit“-Datum neu, weil die Werte davor mit anderer Besetzung gerechnet wurden.</div>
+    <div class="th-note mt-8">Änderungen wirken beim nächsten Lauf (Mo–Fr 22:30 oder bei Anmeldung). Sofort: im Terminal <code>Trading_Tool/themes/run.sh --force</code>. Ändert sich ein Korb, beginnt sein „seit“-Datum neu, weil die Werte davor mit anderer Besetzung gerechnet wurden.</div>
     <div class="card-title mt-16">Körbe</div>
     ${Object.entries(T).map(([th, subs]) => `<div class="th-adm-theme"><div class="th-adm-th">${thEsc(th)}</div>
       ${Object.entries(subs).map(([sub, b]) => `<div class="th-adm-sub" data-th="${thEsc(th)}" data-sub="${thEsc(sub)}">

@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Themes: Konfiguration aus Firestore holen → Koerbe rechnen → Ergebnis hochladen.
-# Laeuft per LaunchAgent Mo–Sa 8:00 und bei jeder Anmeldung (holt verpasste Tage nach).
+# Laeuft per LaunchAgent Mo–Fr 22:30 (verpasst → beim Aufwachen) und bei jeder Anmeldung (holt verpasste Tage nach).
 # Von Hand: ./run.sh   ·   erzwingen (gleicher Stand nochmal): ./run.sh --force
 # Aus dem Tool: Knopf „Jetzt rechnen“ → firestore.js watch (LaunchAgent local.tradingtool-themes-watch) → run.sh --force
 cd "$(dirname "$0")"

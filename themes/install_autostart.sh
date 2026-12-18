@@ -1,14 +1,14 @@
 #!/bin/bash
-# Themes-Lauf automatisch: Mo–Sa 8:00 und bei jeder Anmeldung (holt verpasste Handelstage nach;
-# ist der Stand schon aktuell, beendet sich run.sh sofort). Schlaeft der Mac um 8:00, laeuft der
-# Job beim Aufwachen. Entfernen: ./uninstall_autostart.sh
+# Themes-Lauf automatisch: Mo–Fr 22:30 (nach US-Schluss 16:00 ET, auch in den DST-Wochen) und bei jeder
+# Anmeldung (holt verpasste Handelstage nach; ist der Stand schon aktuell, beendet sich run.sh sofort).
+# Schlaeft der Mac um 22:30, laeuft der Job beim Aufwachen, also am naechsten Morgen. Bis 18.12.2026: Mo–Sa 8:00. Entfernen: ./uninstall_autostart.sh
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 LABEL=local.tradingtool-themes
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 mkdir -p "$HOME/Library/LaunchAgents"
 DAYS=""
-for d in 1 2 3 4 5 6; do DAYS="$DAYS<dict><key>Weekday</key><integer>$d</integer><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>"; done
+for d in 1 2 3 4 5; do DAYS="$DAYS<dict><key>Weekday</key><integer>$d</integer><key>Hour</key><integer>22</integer><key>Minute</key><integer>30</integer></dict>"; done
 cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -47,4 +47,4 @@ cat > "$WPLIST" <<PL
 PL
 launchctl bootout "gui/$(id -u)/$WLABEL" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$WPLIST"
-echo "Autostart eingerichtet (Mo–Sa 8:00 + bei Anmeldung) und Dienst für „Jetzt rechnen“. Logs: $DIR/run.log, $DIR/watch.log"
+echo "Autostart eingerichtet (Mo–Fr 22:30 + bei Anmeldung/Aufwachen) und Dienst für „Jetzt rechnen“. Logs: $DIR/run.log, $DIR/watch.log"

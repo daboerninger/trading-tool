@@ -255,7 +255,8 @@ def main():
     def weeks_at(mem, i):
         return sum(1 for k in (0, 5, 10, 15) if i - k >= 5 and (agg(mem, i - k)["w"] or 0) > 0)
 
-    idx = [last - 5 * k for k in range(WEEKS, -1, -1) if last - 5 * k >= 63]
+    # Zeitleiste fuer den Regler im Tool: jeder Handelstag der letzten WEEKS Wochen (bis 18.12.2026: nur jeder 5.)
+    idx = [i for i in range(max(63, last - 5 * WEEKS), last + 1)]
     groups = []
     for th, subs in themes.items():
         allm = sorted({t for b in subs.values() for t in b["t"] if t in live})
