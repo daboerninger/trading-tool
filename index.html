@@ -387,6 +387,13 @@
     .th-run { display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:420px;text-align:right; }
     @media (max-width: 600px) { .th-headr { align-items:flex-start; } .th-run { justify-content:flex-start;text-align:left; } }
     .th-sub { color:var(--text-muted);font-size:var(--fs-md);margin-top:4px; }
+    .th-week { margin-bottom:16px; } .th-week > summary { cursor:pointer;margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline; }
+    .th-wk-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px; }
+    @media (max-width:900px) { .th-wk-grid { grid-template-columns:minmax(0,1fr); } }
+    .th-wk-h { font-size:var(--fs-sm);color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px; }
+    .th-wk-sig { max-height:420px;overflow-y:auto; }
+    .th-wk-sum .th-small { text-transform:none;letter-spacing:0;font-weight:400; }
+    .th-wk-row { font-size:var(--fs-base);padding:4px 0;cursor:pointer;line-height:1.6; } .th-wk-row:hover b { color:var(--accent); }
     .th-kpis { display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px; }
     .th-kpis .stat-value { white-space:nowrap; }
     .th-grid { display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px; }
@@ -3334,6 +3341,7 @@ function renderThemesPayload(P) {
       <div class="stat-card"><div class="stat-label">Sub-Themes mit 1M &gt; QQQ</div><div class="stat-value">${nPos} / ${subs.length}</div></div>
       <div class="stat-card"><div class="stat-label">Neue Signale am ${thD(P.stand)}</div><div class="stat-value">${nNew}</div>${nNewRs ? `<span class="th-small">davon ${nNew === nNewRs ? 'alle' : nNewRs} Rückschau</span>` : ''}</div>
     </div>
+    <details class="card th-week" id="th-wk"${[0, 6].includes(new Date().getDay()) ? ' open' : ''}></details>
     <div class="card th-search">
       <div class="th-sbox"><input type="search" id="th-q" placeholder="Ticker oder Firma suchen, auch eine Liste: MRNA BE PRCH" autocomplete="off" spellcheck="false" aria-label="Ticker in den Körben suchen"><kbd>/</kbd></div>
       <div id="th-qres" class="th-qres"></div>
@@ -3375,6 +3383,7 @@ function renderThemesPayload(P) {
     if (e.target.classList.contains('th-pk-grp')) { const g = TH.P.groups.find(x => thKey(x) === e.target.dataset.k); if (g) thPickToggle(thTickers(g), e.target.checked); return; }
     const k = e.target.closest('tr')?.dataset.k; if (!k) return; pick(k);
     if (TH.sel && matchMedia('(max-width: 900px)').matches) document.getElementById('th-dm').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  document.getElementById('th-wk').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) { TH.lv = 'sub'; TH.sel = k; thRender(); document.getElementById('th-dm').scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
   document.getElementById('th-sig').onclick = e => { const k = e.target.closest('tr[data-k]')?.dataset.k; if (k) { TH.lv = 'sub'; TH.sel = k; thRender(); document.getElementById('th-dm').scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
   const sc = document.getElementById('th-sc');
   if (TH.ro) TH.ro.disconnect();
@@ -3387,7 +3396,7 @@ function renderThemesPayload(P) {
   document.getElementById('th-qres').onclick = thQresClick;
   TH.q = q.value; thSearchCompute(TH.q, !!TH.q);
   thRunPaint();
-  thRender(); thSignals(); thAdmin();
+  thRender(); thSignals(); thWeek(); thAdmin();
 }
 
 // ── Manueller Lauf (5.12.2026): Anfrage in themes/request, der Mac-Dienst (firestore.js watch) rechnet ──
@@ -3752,6 +3761,41 @@ function thGoto(ticker) {
     document.getElementById('th-q').value = ticker; thSearch(ticker, true);
     document.querySelector('.th-search').scrollIntoView({ block: 'start' });
   } else TH.pendingQ = ticker;
+}
+
+// ── Wochenblick (18.12.2026): Wochenbilanz der letzten 5 Handelstage; am Wochenende aufgeklappt ──
+function thWeek() {
+  const el = document.getElementById('th-wk'); if (!el) return;
+  const P = TH.P, D = P.dates, last = D.length - 1;
+  if (last < 5) { el.innerHTML = '<summary class="card-title">Wochenblick</summary><p class="th-sub">Zu wenige Handelstage für eine Wochenbilanz.</p>'; return; }
+  const von = D[last - 4], bis = D[last], basis = D[last - 5];
+  const subs = P.groups.filter(g => g.sub && !g.zuwenig && g.now?.w != null);
+  const prev = g => g.hist.find(h => h.d === basis) || {};
+  const delta = (a, b) => a == null || b == null ? null : Math.round((a - b) * 100) / 100;
+  const rows = subs.map(g => ({ g, w: g.now.w, dm: delta(g.now.m, prev(g).m), db: delta(g.now.b50, prev(g).b50) }));
+  const fmtB = v => v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v))} %`;
+  const tbl = xs => `<table class="th-tbl"><thead><tr><th>Korb</th><th title="Woche relativ zum QQQ (1W rel. QQQ am ${thD(bis)})">Woche</th><th title="Veränderung von 1M rel. QQQ über die Woche">Δ 1M</th><th title="Veränderung des Anteils über der 50-Tage-Linie">Δ &gt;50</th></tr></thead><tbody>
+    ${xs.map(r => `<tr data-k="${thEsc(r.g.sub)}" style="cursor:pointer"><td>${thEsc(r.g.sub)} <span class="c-muted">(${thEsc(r.g.theme)})</span></td><td class="${thCls(r.w)}">${thFmt(r.w)}</td><td class="${thCls(r.dm)}">${thFmt(r.dm)}</td><td class="${thCls(r.db)}">${fmtB(r.db)}</td></tr>`).join('')}</tbody></table>`;
+  const up = [...rows].sort((a, b) => b.w - a.w).slice(0, 5), dn = [...rows].sort((a, b) => a.w - b.w).slice(0, 5);
+  const nVor = rows.filter(r => r.w > 0).length;
+  // Signale dieser Woche und Rückblicke, die in dieser Woche fertig wurden (+5/+10/+20 Handelstage)
+  const inWoche = d => d >= von && d <= bis;
+  const neu = TH.signals.filter(s => inWoche(s.d));
+  const fertig = [];
+  for (const s of TH.signals) {
+    const i0 = D.indexOf(s.d); if (i0 < 0) continue;
+    for (const k of [5, 10, 20]) if (i0 + k >= last - 4 && i0 + k <= last && s.forward?.[k] != null) fertig.push({ s, k, v: s.forward[k] });
+  }
+  fertig.sort((a, b) => b.k - a.k || b.v - a.v);
+  const badge = s => `<span class="badge badge-amber">${TH_RULE[s.rule] || thEsc(s.rule)}</span>${s.rueckschau ? ' <span class="badge badge-gray">Rückschau</span>' : ''}${s.nur_beobachten ? ' <span class="badge badge-gray">nur beobachten</span>' : ''}`;
+  el.innerHTML = `<summary class="card-title th-wk-sum">Wochenblick · ${thD(von)} – ${thD(bis)} <span class="th-small">${nVor} von ${rows.length} Sub-Themes vor dem QQQ · ${neu.length} neue Signale · ${fertig.length} Rückblicke fertig</span></summary>
+    <div class="th-wk-grid">
+      <div><div class="th-wk-h">Stärkste Woche</div>${tbl(up)}</div>
+      <div><div class="th-wk-h">Schwächste Woche</div>${tbl(dn)}</div>
+      <div class="th-wk-sig"><div class="th-wk-h">Neue Signale</div>${neu.length ? neu.map(s => `<div class="th-wk-row" data-k="${thEsc(s.sub)}"><span>${thD(s.d)}</span> <b>${thEsc(s.sub)}</b> ${badge(s)}</div>`).join('') : '<p class="th-sub">Keine.</p>'}
+        <div class="th-wk-h mt-12">Rückblick fertig</div>${fertig.length ? fertig.map(f => `<div class="th-wk-row" data-k="${thEsc(f.s.sub)}"><b>${thEsc(f.s.sub)}</b> ${badge(f.s)} <span class="c-muted">vom ${thD(f.s.d)}</span> · +${f.k} T <span class="text-mono ${thCls(f.v)}">${thFmt(f.v)} pp</span></div>`).join('') : '<p class="th-sub">Keiner.</p>'}</div>
+    </div>
+    <div class="th-note">Woche = letzte 5 Handelstage, Basis Schluss ${thD(basis)}. „Woche“ ist 1W relativ zum QQQ (Median der Mitglieder, pp), Δ 1M und Δ &gt;50 die Veränderung gegenüber ${thD(basis)}. Klick auf einen Korb öffnet sein Detail.</div>`;
 }
 
 function thSignals() {
