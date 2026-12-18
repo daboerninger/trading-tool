@@ -404,7 +404,9 @@
     .th-fig text { font:12px 'DM Sans',sans-serif;fill:var(--text);paint-order:stroke;stroke:var(--card);stroke-width:4px; }
     .th-fig text.ax { fill:var(--text-muted); }
     .th-time { display:flex;gap:12px;align-items:center;margin-top:8px;font-size:var(--fs-base);color:var(--text-muted); }
-    .th-time input { flex:1;accent-color:var(--accent); }
+    .th-time input { flex:1;min-width:80px;accent-color:var(--accent); }
+    .th-step { display:inline-flex;gap:4px; } .th-step .btn { padding:4px 10px;min-width:32px; }
+    @media (max-width:600px) { .th-time { flex-wrap:wrap; } .th-time input { order:-1;flex-basis:100%; } .th-time label { display:none; } }
     .th-time output { font-family:'DM Mono',monospace;color:var(--text);white-space:nowrap; }
     .th-warn { font-size:var(--fs-base);color:var(--text-muted);min-height:1.4em;margin-top:8px; }
     @media (max-width: 600px) { .th-rank th:nth-child(n+5), .th-rank td:nth-child(n+5) { display:none; } }
@@ -3354,7 +3356,11 @@ function renderThemesPayload(P) {
           <label class="th-small hstack">y <select id="th-ay">${Object.entries(TH_AX).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
         </div>
         <div class="th-fig"><svg id="th-sc" role="img" aria-label="Streudiagramm der Körbe"></svg></div>
-        <div class="th-time"><label for="th-tm">Tag</label><input id="th-tm" type="range" min="0" max="${P.dates.length - 1}" step="1" value="${TH.t}"><output id="th-tmo"></output></div>
+        <div class="th-time"><label for="th-tm">Tag</label>
+          <span class="th-step"><button class="btn btn-ghost btn-sm" data-step="-5" title="5 Handelstage zurück (Umschalt + ←)" aria-label="Eine Woche zurück">«</button><button class="btn btn-ghost btn-sm" data-step="-1" title="1 Handelstag zurück (←)" aria-label="Einen Tag zurück">‹</button></span>
+          <input id="th-tm" type="range" min="0" max="${P.dates.length - 1}" step="1" value="${TH.t}">
+          <span class="th-step"><button class="btn btn-ghost btn-sm" data-step="1" title="1 Handelstag vor (→)" aria-label="Einen Tag vor">›</button><button class="btn btn-ghost btn-sm" data-step="5" title="5 Handelstage vor (Umschalt + →)" aria-label="Eine Woche vor">»</button><button class="btn btn-ghost btn-sm" data-step="end" title="Zum letzten Stand (Ende)">Heute</button></span>
+          <output id="th-tmo"></output></div>
         <div class="th-warn" id="th-warn"></div>
       </div>
       <div class="card"><div class="card-title" id="th-lt">Rangliste</div>
@@ -3377,6 +3383,7 @@ function renderThemesPayload(P) {
   ay.onchange = () => { TH.y = ay.value; save(); thRender(); };
   document.querySelectorAll('.th-seg button').forEach(b => b.onclick = () => { TH.lv = b.dataset.lv; TH.sel = null; save(); thRender(); });
   document.getElementById('th-tm').oninput = e => { TH.t = +e.target.value; thRender(); };
+  document.querySelectorAll('.th-step button').forEach(b => b.onclick = () => thStep(b.dataset.step));
   const pick = k => { TH.sel = TH.sel === k ? null : k; thRender(); };
   document.getElementById('th-sc').onclick = e => { const k = e.target.closest('circle')?.dataset.k; if (k) pick(k); };
   document.getElementById('th-rk').onclick = e => {
@@ -3454,6 +3461,7 @@ function thRender() {
   thQresPaint();
   document.querySelectorAll('.th-seg button').forEach(b => b.classList.toggle('on', b.dataset.lv === TH.lv));
   document.getElementById('th-tmo').textContent = thD(d);
+  document.querySelectorAll('.th-step button').forEach(b => { const st = b.dataset.step; b.disabled = st === 'end' || +st > 0 ? TH.t >= P.dates.length - 1 : TH.t <= 0; });
   const seit = P.groups.filter(g => g.seit).map(g => g.seit).sort()[0];
   // T1 (4.12.2026): am aktuellen Tag nur grauer Hinweis; gelb erst, wenn man in die Vergangenheit schiebt
   const wn = document.getElementById('th-warn'), last = TH.t === P.dates.length - 1;
@@ -3745,6 +3753,24 @@ function thClsHtml(t) {
   const neu = !V.length ? ` <button class="link-btn" data-qact="new" data-t="${thEsc(t)}">Neuen Korb anlegen</button>` : '';
   return `<div class="th-cls">${kopf}${zeilen}${hw}${neu}</div>`;
 }
+
+// Tagesregler schrittweise (18.12.2026): Knöpfe ‹ › (1 Tag), « » (5 Tage), Heute; Tastatur ← → (Umschalt = 5 Tage), Pos1/Ende
+function thStep(st) {
+  const tm = document.getElementById('th-tm'); if (!tm || !TH.P) return;
+  const max = TH.P.dates.length - 1;
+  const t = st === 'end' ? max : st === 'home' ? 0 : Math.min(max, Math.max(0, TH.t + +st));
+  if (t === TH.t) return;
+  TH.t = t; tm.value = t; thRender();
+}
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  if (!document.getElementById('tab-themes')?.classList.contains('active') || document.querySelector('.modal-overlay.open, .modal.open')) return;
+  const a = document.activeElement;
+  // im Regler selbst arbeitet die native Steuerung; in Eingabefeldern nichts abfangen
+  if (a?.id === 'th-tm' || /^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName) || a?.isContentEditable) return;
+  e.preventDefault();
+  thStep(e.key === 'Home' ? 'home' : e.key === 'End' ? 'end' : (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 5 : 1));
+});
 
 // "/" springt ins Suchfeld, solange Themes offen ist und nicht gerade getippt wird
 document.addEventListener('keydown', e => {
