@@ -4,6 +4,12 @@
 # Schlaeft der Mac um 22:30, laeuft der Job beim Aufwachen, also am naechsten Morgen. Bis 18.12.2026: Mo–Sa 8:00. Entfernen: ./uninstall_autostart.sh
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
+# bootout arbeitet asynchron: erst weiter, wenn der alte Dienst wirklich weg ist (sonst „Bootstrap failed: 5“, 18.12.2026)
+reload() {
+  launchctl bootout "gui/$(id -u)/$1" 2>/dev/null || true
+  for _ in {1..50}; do launchctl print "gui/$(id -u)/$1" >/dev/null 2>&1 || break; sleep 0.2; done
+  launchctl bootstrap "gui/$(id -u)" "$2"
+}
 LABEL=local.tradingtool-themes
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 mkdir -p "$HOME/Library/LaunchAgents"
@@ -22,8 +28,7 @@ cat > "$PLIST" <<PL
   <key>StandardErrorPath</key><string>$DIR/run.log</string>
 </dict></plist>
 PL
-launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-launchctl bootstrap "gui/$(id -u)" "$PLIST"
+reload "$LABEL" "$PLIST"
 
 # Knopf „Jetzt rechnen“: firestore.js watch dauerhaft, Neustart bei Absturz oder Verbindungsabbruch
 NODE="$(command -v node || ls -d $HOME/.nvm/versions/node/*/bin/node 2>/dev/null | sort -V | tail -1)"
@@ -45,6 +50,5 @@ cat > "$WPLIST" <<PL
   <key>StandardErrorPath</key><string>$DIR/watch.log</string>
 </dict></plist>
 PL
-launchctl bootout "gui/$(id -u)/$WLABEL" 2>/dev/null || true
-launchctl bootstrap "gui/$(id -u)" "$WPLIST"
+reload "$WLABEL" "$WPLIST"
 echo "Autostart eingerichtet (Mo–Fr 22:30 + bei Anmeldung/Aufwachen) und Dienst für „Jetzt rechnen“. Logs: $DIR/run.log, $DIR/watch.log"
