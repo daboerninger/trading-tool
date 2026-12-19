@@ -548,6 +548,7 @@
 <div class="modal-overlay" id="modal-order">
   <div class="modal">
     <div class="modal-title" id="od-title" style="margin-bottom:16px">Order</div>
+    <div id="od-home"><div id="od-body">
     <div class="seg od-seg" id="od-seg">
       <button type="button" data-weg="standard">Standard</button>
       <button type="button" data-weg="10min">10-Min-Kerze</button>
@@ -563,7 +564,7 @@
     <div id="od-in-gap" class="field mb-12"><label>Premarket-Kurs</label><input type="number" id="od-p" step="0.01" inputmode="decimal"></div>
     <div id="od-in-both">
       <div class="grid-2 mb-12">
-        <div class="field"><label>50 SMA</label><input type="number" id="od-sma" step="0.01" inputmode="decimal"></div>
+        <div class="field" id="od-sma-field"><label title="Durchschnittskurs der letzten 50 Tage. Daraus rechnet das Tool, wie weit die Aktie schon gelaufen ist.">50 SMA</label><input type="number" id="od-sma" step="0.01" inputmode="decimal"></div>
         <div class="field"><label>Auslöser (Pflicht)</label>
           <select id="od-ausl"><option value="">— wählen</option><option value="nachricht">Eigene Nachricht</option><option value="gruppe">Gruppe läuft</option><option value="markt">Nur der Markt</option></select></div>
       </div>
@@ -578,6 +579,7 @@
       <button class="btn btn-ghost" id="btn-od-papier">Als Papiertrade merken</button>
       <button class="btn btn-success" id="btn-od-send">An TWS senden</button>
     </div>
+    </div></div>
   </div>
 </div>
 
@@ -897,6 +899,7 @@ function closeModal(id) {
   const m = document.getElementById(id);
   m.classList.remove('open'); m.inert = true;
   const r = modalReturn[id]; if (r && document.contains(r)) r.focus?.();
+  if (id === 'modal-order') embedOrder();
 }
 document.querySelectorAll('.modal-overlay').forEach(o => {
   o.inert = !o.classList.contains('open');
@@ -1032,6 +1035,7 @@ async function bootstrap() {
 }
 
 function initCalc() {
+  odHome();   // Order-Ansicht retten, bevor das innerHTML neu gebaut wird
   calcState.quick = null;
   document.getElementById('tab-calc').innerHTML = `
     <div class="calc-layout">
@@ -1211,7 +1215,8 @@ function initCalc() {
         </div>
         <hr class="divider">
         <div class="card-title">Order an TWS</div>
-        <div class="calc-order">
+        <div id="calc-od-slot"></div>
+        <div class="calc-order" id="calc-order-box">
           <label for="c-start-et" class="calc-mini-label">Kauf gültig ab — <strong>US-Zeit (New York, ET)</strong>, leer = sofort ab Open</label>
           <div class="calc-start-row">
             <input id="c-start-et" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM, z. B. 09:40">
@@ -1245,7 +1250,7 @@ function initCalc() {
   const savedDepot = localStorage.getItem('tt_depot');
   if (savedDepot) document.getElementById('c-depot').value = savedDepot;
 
-  ['c-depot','c-risk','c-entry','c-limit-puffer','c-lod','c-stopp-puffer','c-atr','c-edge-multi','c-multi-grund'].forEach(id =>
+  ['c-depot','c-risk','c-entry','c-limit-puffer','c-lod','c-stopp-puffer','c-atr','c-sma50','c-edge-multi','c-multi-grund'].forEach(id =>
     document.getElementById(id)?.addEventListener('input', recalc)
   );
 
@@ -1613,6 +1618,7 @@ function loadKandidatIntoCalc(k) {
       + (edges ? '' : ` · ⚠️ Edge-Auswahl war nicht gespeichert — die ersten ${n} Kriterien sind als Näherung angehakt, bitte prüfen`);
   }
   recalc();
+  embedOrder();
 }
 
 function recalc() {
@@ -1727,6 +1733,7 @@ function recalc() {
     ? `${shares} Stk. · Risiko ${fmt(capped ? riskEurEff : riskEur)} €${riskAtr > 0 ? ' · R/ATR ' + fmt(riskAtr, 2) : ''}${capped ? ' · Kapitalgrenze' : ''}`
     : 'Entry und Stopp eingeben';
   renderStopSplit();
+  if (odEmbedded()) renderOrder();
 }
 
 // 3-Block-Modell (Jeff Sun, trading_rules.json day_structure_derisking, 8.12.2026):
@@ -2065,12 +2072,17 @@ function renderKandidaten() {
   // Trade erfassen
   list.querySelectorAll('.btn-k-trade').forEach(btn => {
     btn.addEventListener('click', () => {
-      const k = LS.get(KEY_KANDIDATEN).find(x => x.id === btn.dataset.id);
-      if (!k) return;
+      const k0 = LS.get(KEY_KANDIDATEN).find(x => x.id === btn.dataset.id);
+      if (!k0) return;
+      // Wurde eine Order live gesendet, gelten deren Stopp und Stueck statt des alten Plans
+      // (10-Min-Kerze weicht vom Tages-Plan ab).
+      const lo = (k0.orders || []).filter(o => !o.erledigt && o.mode === 'LIVE').pop();
+      const k = lo ? { ...k0, entry: lo.limit, stopp_hard: lo.stop, aktien: lo.shares } : k0;
       document.getElementById('ef-title').textContent = `Position erfassen · ${k.ticker} (${k.aktien} Stk.)`;
       document.getElementById('ef-kurs').value  = k.entry.toFixed(2);
       document.getElementById('ef-datum').value = new Date().toISOString().split('T')[0];
-      document.getElementById('ef-hint').textContent = `Geplanter Entry: ${fmt(k.entry)} € — bitte tatsächlichen Kaufkurs bestätigen oder anpassen.`;
+      document.getElementById('ef-hint').textContent = `Geplanter Entry: ${fmt(k.entry)} € — bitte tatsächlichen Kaufkurs bestätigen oder anpassen.`
+        + (lo ? ` Stopp ${fmt(lo.stop)} und ${lo.shares} Stück aus der gesendeten Order vom ${fmtDate(lo.ts)}.` : '');
       openModal('modal-erfassen');
 
       document.getElementById('btn-ef-save').onclick = () => {
@@ -2133,7 +2145,7 @@ function renderKandidaten() {
         LS.set(KEY_POS, positions);
         const all = LS.get(KEY_KANDIDATEN);
         const idx = all.findIndex(x => x.id === btn.dataset.id);
-        if (idx >= 0) { all[idx].status = 'traded'; LS.set(KEY_KANDIDATEN, all); saveToFirestore('kandidaten', all[idx]); }
+        if (idx >= 0) { all[idx].status = 'traded'; (all[idx].orders || []).forEach(o => { o.erledigt = o.erledigt || new Date().toISOString(); }); LS.set(KEY_KANDIDATEN, all); saveToFirestore('kandidaten', all[idx]); }
         saveToFirestore('positions', pos);
         closeModal('modal-erfassen');
         showToast(`${k.ticker} als offene Position erfasst`, 'success');
@@ -2261,7 +2273,7 @@ function orderPlan(k, weg, inp, env) {
     Object.assign(r, { trigger: +k.entry_trigger || +k.entry, limit: +k.entry, stop: +k.stopp_hard });
     r.rps = r.limit - r.stop;
     r.shares = k.aktien || 0;
-    add(r.shares > 0, `${r.shares} Stück wie im Kandidaten`);
+    add(r.shares > 0, `${r.shares} Stück ${odEmbedded() ? 'laut Rechner' : 'wie im Kandidaten'}`);
     r.ready = r.trigger > 0 && r.limit > 0 && r.stop > 0 && r.stop < r.trigger;
     return r;
   }
@@ -2305,8 +2317,35 @@ function orderPlan(k, weg, inp, env) {
 }
 
 const odEnv = () => ({ depot: parseFloat(localStorage.getItem('tt_depot')) || 0, posCap: parseFloat(localStorage.getItem('tt_poscap')) || 25 });
-const odInp = () => ({ h: odNum('od-h'), l: odNum('od-l'), c: odNum('od-c'), p: odNum('od-p'), sma: odNum('od-sma') });
-const odKandidat = () => LS.get(KEY_KANDIDATEN).find(x => x.id === OD.id);
+const odEmbedded = () => !!document.getElementById('od-body')?.closest('#calc-od-slot');
+const odSma = () => odNum(odEmbedded() ? 'c-sma50' : 'od-sma');
+const odInp = () => ({ h: odNum('od-h'), l: odNum('od-l'), c: odNum('od-c'), p: odNum('od-p'), sma: odSma() });
+// Beim Bearbeiten zaehlt der aktuelle Stand im Rechner, auch wenn er noch nicht gespeichert ist.
+function odKandidat() {
+  const k = LS.get(KEY_KANDIDATEN).find(x => x.id === OD.id);
+  if (!k || !odEmbedded()) return k;
+  const c = calcState;
+  return { ...k, ticker: c.ticker || k.ticker, entry_trigger: c.entry, trigger_tages: c.quick ? (c.quick.trigger_tages ?? k.trigger_tages) : c.entry,
+    entry: c.limit, stopp_hard: c.stopp, aktien: c.shares, risk_pct: c.riskStufe, edge_multi: c.edgeMulti, atr_pct: c.atr };
+}
+// Order-Ansicht zwischen Fenster und Rechner verschieben (ein Bauteil, eine Rechnung)
+function odHome() {
+  const b = document.getElementById('od-body'), h = document.getElementById('od-home');
+  if (b && b.parentElement !== h) h.appendChild(b);
+  document.getElementById('btn-od-cancel').style.display = '';
+  document.getElementById('od-sma-field').style.display = '';
+}
+async function embedOrder() {
+  const slot = document.getElementById('calc-od-slot'), id = calcEditId;
+  if (!id || !slot || odEmbedded()) return;
+  slot.appendChild(document.getElementById('od-body'));
+  document.getElementById('calc-order-box').style.display = 'none';
+  document.getElementById('btn-od-cancel').style.display = 'none';
+  document.getElementById('od-sma-field').style.display = 'none';
+  // 10-Min-Kerze laeuft hier ueber die Order-Ansicht; die alte Umschaltung nur fuer Alt-Kandidaten
+  if (!calcState.quick) document.getElementById('c-mode-seg').parentElement.style.display = 'none';
+  await odStart(id);
+}
 
 // Block-Stopps wie im Rechner (Stopp, +0,34R, +0,67R), Stueck per suggestSplit
 function odSplit(r) {
@@ -2328,14 +2367,19 @@ async function odBridge() {
 async function openOrder(id) {
   const k = LS.get(KEY_KANDIDATEN).find(x => x.id === id);
   if (!k) return;
-  Object.assign(OD, { id, bridge: null, waiting: [], bridgeTxt: 'Brücke wird geprüft…' });
+  odHome();
   document.getElementById('od-title').textContent = `Order · ${k.ticker}`;
-  ['od-h','od-l','od-c','od-p','od-ausl'].forEach(i => { document.getElementById(i).value = ''; });
   document.getElementById('od-sma').value = k.sma50 ?? '';
+  openModal('modal-order');
+  await odStart(id);
+}
+
+async function odStart(id) {
+  Object.assign(OD, { id, bridge: null, waiting: [], bridgeTxt: 'Brücke wird geprüft…' });
+  ['od-h','od-l','od-c','od-p','od-ausl'].forEach(i => { document.getElementById(i).value = ''; });
   document.getElementById('od-peers').checked = document.getElementById('od-run').checked = false;
   document.getElementById('od-3s').checked = localStorage.getItem('tt_3stops') === '1';
   setOrderWeg('standard');
-  openModal('modal-order');
   await odBridge();
   if (OD.id === id) renderOrder();
 }
@@ -2418,9 +2462,9 @@ async function sendOrderFenster() {
       signal: AbortSignal.timeout(20000) })).json();
     if (!j.ok) return showToast('Abgelehnt: ' + j.error, 'error');
     merkeOrder(id, k.ticker, { weg, ...o, mode: j.mode, ...(weg === 'standard' ? {} : { ausloeser: document.getElementById('od-ausl').value }) });
-    if (weg !== 'standard' && odNum('od-sma') > 0) updateKandidat(id, x => { x.sma50 = odNum('od-sma'); });
+    if (weg !== 'standard' && odSma() > 0) updateKandidat(id, x => { x.sma50 = odSma(); });
     showToast(`${j.mode}: ${j.text} — in TWS prüfen und übermitteln`, 'success');
-    closeModal('modal-order');
+    if (!odEmbedded()) closeModal('modal-order');
   } catch { showToast('Keine Antwort von der Brücke — in TWS prüfen, ob die Order angelegt wurde', 'error'); }
   finally { OD.busy = false; renderOrder(); }
 }
@@ -2444,7 +2488,7 @@ function savePapier() {
     x.papier = (x.papier || []).filter(y => !(y.datum === datum && y.weg === weg)).concat(p);
     if (i.sma > 0) x.sma50 = i.sma;
   });
-  closeModal('modal-order');
+  if (!odEmbedded()) closeModal('modal-order');
   renderKandidaten();
   showToast(`${k.ticker}: Papiertrade gemerkt, keine Order gesendet`, 'success');
 }
@@ -2472,6 +2516,8 @@ function renderPapier() {
     </tbody></table></div>`;
 }
 
+// Brueckenstatus auffrischen, solange die Order-Ansicht sichtbar ist
+setInterval(async () => { if (!OD.busy && document.getElementById('od-body')?.checkVisibility?.({ visibilityProperty: true }) && (odEmbedded() || document.getElementById('modal-order').classList.contains('open'))) { await odBridge(); renderOrder(); } }, 30000);
 document.getElementById('od-seg').addEventListener('click', e => { const b = e.target.closest('[data-weg]'); if (b) setOrderWeg(b.dataset.weg); });
 ['od-h','od-l','od-c','od-p','od-sma'].forEach(i => document.getElementById(i).addEventListener('input', renderOrder));
 ['od-ausl','od-3s'].forEach(i => document.getElementById(i).addEventListener('change', renderOrder));
