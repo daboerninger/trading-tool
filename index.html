@@ -3292,27 +3292,90 @@ const TH_RULE = { sprung: 'Sprung', persistenz: 'Persistenz', breite: 'Breite', 
 const thRef = (...p) => doc(db, 'users', auth.currentUser.uid, ...p);
 
 async function initThemes() {
-  thRunListen(); thClsListen();
+  thRunListen(); thClsListen(); thLiveListen();
   const el = document.getElementById('tab-themes');
   el.innerHTML = '<div class="empty-state">Lade Themes…</div>';
   try { const r = JSON.parse(localStorage.getItem('tt_themes_view') || '{}'); Object.assign(TH, { lv: r.lv || TH.lv, x: r.x || TH.x, y: r.y || TH.y }); } catch (e) {}
   try {
-    const [snap, st, sg, cf, nw] = await Promise.all([
-      getDoc(thRef('themes', 'latest')), getDoc(thRef('themes', 'status')),
-      getDocs(collection(db, 'users', auth.currentUser.uid, 'theme_signals')),
-      getDoc(thRef('settings', 'themes_config')), getDoc(thRef('settings', 'themes_news')),
-    ]);
-    TH.status = st.exists() ? st.data() : null;
-    TH.signals = sg.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.d.localeCompare(a.d) || a.sub.localeCompare(b.sub));
-    TH.cfg = cf.exists() ? cf.data() : null;
-    if (TH.cfg) thStoreMembers(TH.cfg);
-    TH.news = nw.exists() ? (nw.data().items || {}) : {};
+    const snap = await thLoad();
     if (!snap.exists()) { el.innerHTML = '<div class="empty-state">Noch keine Daten. Im Terminal <code>Trading_Tool/themes/run.sh</code> ausführen.</div>'; return; }
     renderThemesPayload(snap.data());
+    thLiveCheck();
   } catch (e) {
     console.warn('Themes laden fehlgeschlagen:', e.message);
     el.innerHTML = `<div class="empty-state">Themes konnten nicht geladen werden (${thEsc(e.message)}).</div>`;
   }
+}
+async function thLoad() {
+  const [snap, st, sg, cf, nw] = await Promise.all([
+    getDoc(thRef('themes', 'latest')), getDoc(thRef('themes', 'status')),
+    getDocs(collection(db, 'users', auth.currentUser.uid, 'theme_signals')),
+    getDoc(thRef('settings', 'themes_config')), getDoc(thRef('settings', 'themes_news')),
+  ]);
+  TH.status = st.exists() ? st.data() : null;
+  TH.signals = sg.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.d.localeCompare(a.d) || a.sub.localeCompare(b.sub));
+  TH.cfg = cf.exists() ? cf.data() : null;
+  if (TH.cfg) thStoreMembers(TH.cfg);
+  TH.news = nw.exists() ? (nw.data().items || {}) : {};
+  return snap;
+}
+
+// ── Selbst aktualisieren (19.12.2026): themes/status wird im selben Batch wie themes/latest geschrieben.
+// Der Reiter lauscht nur auf das kleine Statusdokument und lädt die Daten nach, wenn neu gerechnet wurde. ──
+function thLiveListen() {
+  if (TH.liveUnsub) return;
+  TH.liveUnsub = onSnapshot(thRef('themes', 'status'), snap => {
+    if (!snap.exists()) return;
+    TH.live = snap.data();
+    thLiveCheck();
+  }, e => { TH.liveUnsub = null; console.warn('themes/status:', e.message); });
+}
+// „gerechnet“ überlebt spätere „kein neuer Handelstag“-Prüfungen und hat denselben Zeitstempel wie latest.updated_at
+const thIsFresh = () => {
+  const s = TH.live, P = TH.P; if (!s || !P) return false;
+  const g = s.gerechnet?.toMillis?.(), u = P.updated_at?.toMillis?.() ?? 0;
+  return g ? g > u : !!s.stand && s.stand > P.stand;
+};
+// Ungespeicherte Eingaben in der Pflege nicht überschreiben
+const thAdminBusy = () => {
+  const a = document.getElementById('th-adm'); if (!a) return false;
+  return (a.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))
+    || [...a.querySelectorAll('input,textarea')].some(i => i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue);
+};
+function thLiveCheck() {
+  const b = document.getElementById('th-badge'); if (!TH.P || !b) return;
+  if (!thIsFresh()) { if (TH.live) TH.status = TH.live; b.innerHTML = thStatusBadge(TH.P); return; }
+  if (thAdminBusy()) {
+    b.innerHTML = '<button class="btn btn-primary btn-sm" title="In der Pflege stehen ungespeicherte Eingaben. Beim Laden gehen sie verloren.">Neue Daten anzeigen</button>';
+    b.firstChild.onclick = thRefresh; return;
+  }
+  thRefresh();
+}
+async function thRefresh() {
+  if (TH.refreshing) return;
+  TH.refreshing = true;
+  try {
+    const snap = await thLoad();
+    if (!snap.exists()) return;
+    // Ansicht merken: Auswahl, Tag (letzter Tag bleibt letzter Tag), Klappbereiche, Fokus, Scrollstand
+    const el = document.getElementById('tab-themes'), alt = TH.P, sel = TH.sel;
+    const tag = TH.t >= alt.dates.length - 1 ? null : alt.dates[TH.t];
+    const auf = ['.th-week', '.th-admin', '.th-method'].filter(c => el.querySelector(c)?.open);
+    const q = document.getElementById('th-q'), fokus = document.activeElement === q ? [q.selectionStart, q.selectionEnd] : null;
+    const y = window.scrollY, rang = el.querySelector('.th-list')?.scrollTop || 0;
+    if (q) TH.q = q.value;
+    renderThemesPayload(snap.data());
+    const P = TH.P, i = tag ? P.dates.indexOf(tag) : -1;
+    if (i >= 0) { TH.t = i; document.getElementById('th-tm').value = i; }
+    TH.sel = sel && P.groups.some(g => thKey(g) === sel) ? sel : null;
+    auf.forEach(c => { el.querySelector(c).open = true; });
+    thRender();
+    if (fokus) { const n = document.getElementById('th-q'); n.focus({ preventScroll: true }); n.setSelectionRange(...fokus); }
+    el.querySelector('.th-list').scrollTop = rang;
+    window.scrollTo(0, y);
+    if (!TH.reqSeen) showToast(`Themes aktualisiert · Stand Close ${thD(P.stand)}`, 'success');
+  } catch (e) { console.warn('Themes aktualisieren fehlgeschlagen:', e.message); }   // alte Ansicht bleibt stehen
+  finally { TH.refreshing = false; }
 }
 
 function thStatusBadge(P) {
@@ -3336,7 +3399,7 @@ function renderThemesPayload(P) {
     <div class="th-head"><div>
       <div class="section-title th-title">${thEsc(bt.theme)} führt seit ${bt.weeks} von 4 Wochen, ${thEsc(bs.sub)} ist das stärkste Sub-Theme</div>
       <div class="th-sub">Eigene Körbe unterhalb der Theme-ETFs · Median der Mitglieder relativ zum QQQ · Messobjekte, keine Kandidaten</div>
-    </div><div class="th-headr">${thStatusBadge(P)}<span class="th-run"><button class="btn btn-ghost btn-sm" id="th-run" title="Rechnet die Körbe jetzt neu (run.sh --force auf dem Mac)">Jetzt rechnen</button><span class="th-small" id="th-run-st"></span></span></div></div>
+    </div><div class="th-headr"><span id="th-badge">${thStatusBadge(P)}</span><span class="th-run"><button class="btn btn-ghost btn-sm" id="th-run" title="Rechnet die Körbe jetzt neu (run.sh --force auf dem Mac)">Jetzt rechnen</button><span class="th-small" id="th-run-st"></span></span></div></div>
     <div class="th-kpis">
       <div class="stat-card"><div class="stat-label">${thEsc(bt.theme)} · 1M rel. QQQ</div><div class="stat-value ${thCls(bt.now.m)}">${thFmt(bt.now.m)} pp</div></div>
       <div class="stat-card"><div class="stat-label">${thEsc(bs.sub)} · 1M</div><div class="stat-value ${thCls(bs.now.m)}">${thFmt(bs.now.m)} pp</div></div>
@@ -3415,7 +3478,7 @@ function thRunListen() {
     thRunPaint();
     // nur reagieren, wenn der Lauf in dieser Sitzung ausgelöst oder beobachtet wurde
     if (!TH.reqSeen || !r || prev === r.state) return;
-    if (r.state === 'done')  { TH.reqSeen = false; showToast(`Themes neu gerechnet · ${r.text || 'fertig'}`, 'success'); initThemes(); }
+    if (r.state === 'done')  { TH.reqSeen = false; showToast(`Themes neu gerechnet · ${r.text || 'fertig'}`, 'success'); thLiveCheck(); }
     if (r.state === 'error') { TH.reqSeen = false; showToast(`Themes-Lauf fehlgeschlagen: ${r.text || 'unbekannt'}`, 'error'); }
   }, e => console.warn('themes/request:', e.message));
 }

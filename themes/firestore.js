@@ -104,6 +104,7 @@ async function upload(file) {
   batch.set(U('themes/status'), {
     ok: true, art: 'ok', stand: payload.stand, n_tickers: payload.n_tickers,
     errors: payload.errors || [], neue_signale: fresh.length, text: `Stand Close ${payload.stand}`, lauf: now(),
+    gerechnet: now(),   // = latest.updated_at (selber Batch); daran erkennt ein offener Reiter neue Daten
   });
   await batch.commit();
   console.log(`Firestore: latest + ${payload.stand} (${(size / 1024).toFixed(0)} KB) · ${fresh.length} neue Signale (${signals_new.length - fresh.length} schon vorhanden) · ${signals_update.length} Rückblicke`);
