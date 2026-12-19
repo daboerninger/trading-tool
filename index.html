@@ -565,11 +565,11 @@
     <div id="od-in-both">
       <div class="grid-2 mb-12">
         <div class="field" id="od-sma-field"><label title="Durchschnittskurs der letzten 50 Tage. Daraus rechnet das Tool, wie weit die Aktie schon gelaufen ist.">50 SMA</label><input type="number" id="od-sma" step="0.01" inputmode="decimal"></div>
-        <div class="field"><label>Auslöser (Pflicht)</label>
+        <div class="field" id="od-ausl-field"><label>Auslöser (Pflicht)</label>
           <select id="od-ausl"><option value="">— wählen</option><option value="nachricht">Eigene Nachricht</option><option value="gruppe">Gruppe läuft</option><option value="markt">Nur der Markt</option></select></div>
       </div>
-      <label class="od-tick"><input type="checkbox" id="od-peers"> Peers stark und im Plus</label>
-      <label class="od-tick mt-4"><input type="checkbox" id="od-run"> QQQ in 3 Tagen 3 bis 5 % gelaufen</label>
+      <div id="od-ticks"><label class="od-tick"><input type="checkbox" id="od-peers"> Peers stark und im Plus</label>
+      <label class="od-tick mt-4"><input type="checkbox" id="od-run"> QQQ in 3 Tagen 3 bis 5 % gelaufen</label></div>
     </div>
     <div class="od-out" id="od-out"></div>
     <label class="od-tick mt-12" id="od-3s-row"><input type="checkbox" id="od-3s"> <span id="od-3s-txt">3-Stopp-Modell</span></label>
@@ -1508,10 +1508,18 @@ function updateStartHint() {
   el.textContent = `${s} ET = ${etToLocal(s)} Uhr bei dir · Open + ${min} Min`;
 }
 
+// Abstand zur 50 SMA fuer den aktuellen Stand im Rechner (ATR% bezieht sich auf den Tages-Trigger)
+function calcExt() {
+  const c = calcState, basis = c.quick?.trigger_tages ?? c.entry;
+  return extCheck(c.entry, parseFloat(document.getElementById('c-sma50')?.value) || 0, basis > 0 && c.atr > 0 ? basis * c.atr / 100 : 0);
+}
+
 async function sendToTws() {
+  const ext = calcExt();
   const { ticker, entry, limit, stopp, shares, depot, posCap, capped, riskEurEff, riskEur } = calcState;
   if (!ticker || !(entry > 0) || !(limit > 0) || !(stopp > 0) || !(shares > 0))
     return showToast('Ticker, Entry, Stopp und Stückzahl nötig', 'error');
+  if (ext.ok === false) return showToast('Kein Versand: ' + ext.txt, 'error');
   const startEt = readStartEt();
   if (startEt === null) return showToast('Startzeit: HH:MM zwischen 09:30 und 15:59 US-Zeit (ET)', 'error');
   if (calcState.quick && calcState.quick.close_pos != null && calcState.quick.close_pos < 0.5
@@ -1528,6 +1536,7 @@ async function sendToTws() {
   const msg = `${ticker}: KAUF ${shares} Stk. · Trigger ${fmt(entry)} · Limit ${fmt(limit)} · ${stopTxt}`
     + (capped ? `\nKapitalbegrenzt: Risiko ${fmt(riskEurEff)} € statt ${fmt(riskEur)} €` : '')
     + (startEt ? `\nKauf gültig ab ${startEt} US-Zeit (ET) = ${etToLocal(startEt)} Uhr bei dir` : '\nKauf gültig sofort ab Börseneröffnung')
+    + (ext.ok == null ? '\n⚠️ ' + ext.txt : '')
     + '\n\nKauf wird in TWS angelegt, aber NICHT übermittelt.'
     + (offeneOrders(ticker).length ? `\n\n⚠️ Für ${ticker} wurde schon eine Order gesendet. Ist sie in TWS nicht gelöscht, kaufst du doppelt.` : '');
   await checkBridge();
@@ -1703,6 +1712,7 @@ function recalc() {
   // Hinweis „Schwelle erfuellt“ ab 4). Solange noch nichts eingegeben ist, bleiben die
   // Preis-Checks grau statt rot.
   const leer = !(entry > 0) && !(lod > 0);
+  const ext = calcExt();
   const checks = [
     { pass: entry > 0,                                                                    label: 'Entry-Kurs eingegeben' },
     { pass: stopp > 0,                                                                    label: 'Stopp definiert' },
@@ -1715,6 +1725,7 @@ function recalc() {
     { pass: calcState.edgeCount >= EDGE_SCHWELLE, warn: calcState.edgeCount >= 1 && calcState.edgeCount < EDGE_SCHWELLE,
       label: `Edge Count ≥ ${EDGE_SCHWELLE} (${calcState.edgeCount})${calcState.edgeCount >= 1 && calcState.edgeCount < EDGE_SCHWELLE ? ' · Pilot' : ''}`, idle: calcState.edgeCount === 0 },
     ...(atr > 0 ? [{ pass: atr >= 2, warn: atr >= 1 && atr < 2, label: `ATR% ≥ 2% (${fmt(atr,2)}%)` }] : []),
+    { pass: ext.ok === true, idle: ext.ok == null, label: ext.txt },
     { pass: riskStufe <= 0.5, warn: riskStufe === 0.75, label: `Risiko-Stufe angemessen (${fmt(riskStufe,2)}%)` },
   ];
 
@@ -2256,6 +2267,17 @@ function merkeOrder(id, ticker, o) {
 
 // Reine Rechnung ohne DOM. Stueckzahl wie im Rechner: Risiko / Risiko je Stueck, gerundet,
 // begrenzt durch die Kapitalgrenze. Gap-Open rechnet ab dem Premarket-Kurs (Papier-Fill = Open).
+// Abstand zur 50 SMA. Es sperrt Daniels Formel: (Kurs - SMA) / ATR$. Daneben steht der Wert nach
+// Jeff Sun: % ueber der SMA / ATR% (beides auf den aktuellen Kurs) — strenger, weil er weit gelaufene
+// Titel staerker gewichtet. Gap-Test 19.12.2026: seine Formel sortierte nicht besser aus.
+const EXT_MAX = 4;
+function extCheck(kurs, sma, atrAbs) {
+  if (!(sma > 0 && atrAbs > 0 && kurs > 0))
+    return { ext: null, sun: null, ok: null, txt: `Abstand zur 50 SMA nicht prüfbar — ${sma > 0 ? 'ATR%' : '50 SMA'} fehlt` };
+  const ext = (kurs - sma) / atrAbs, sun = ext * kurs / sma, ok = ext <= EXT_MAX;
+  return { ext, sun, ok, txt: `${fmt(ext, 1)}× ATR über der 50 SMA ${ok ? `(höchstens ${EXT_MAX}×)` : `— mehr als ${EXT_MAX}×, zu weit gelaufen`} · nach Jeff Sun ${fmt(sun, 1)}×` };
+}
+
 function orderPlan(k, weg, inp, env) {
   const basis  = +(k.trigger_tages ?? k.entry_trigger) || 0;
   const atrAbs = k.atr_pct > 0 && basis > 0 ? basis * k.atr_pct / 100 : 0;
@@ -2273,6 +2295,8 @@ function orderPlan(k, weg, inp, env) {
     Object.assign(r, { trigger: +k.entry_trigger || +k.entry, limit: +k.entry, stop: +k.stopp_hard });
     r.rps = r.limit - r.stop;
     r.shares = k.aktien || 0;
+    const x = extCheck(r.trigger, inp.sma, atrAbs);
+    Object.assign(r, { ext: x.ext, ext_sun: x.sun }); add(x.ok, x.txt);
     add(r.shares > 0, `${r.shares} Stück ${odEmbedded() ? 'laut Rechner' : 'wie im Kandidaten'}`);
     r.ready = r.trigger > 0 && r.limit > 0 && r.stop > 0 && r.stop < r.trigger;
     return r;
@@ -2305,10 +2329,8 @@ function orderPlan(k, weg, inp, env) {
   }
   const dist = (ref - r.stop) / ref * 100;
   add(dist <= 5, `Stopp ${fmt(dist, 1)} % entfernt ${dist <= 5 ? '(höchstens 5 %)' : '— mehr als 5 %'}`);
-  r.ext = inp.sma > 0 && atrAbs > 0 ? (ref - inp.sma) / atrAbs : null;
-  add(r.ext == null ? null : r.ext <= 4, r.ext == null
-    ? `Abstand zur 50 SMA nicht prüfbar — ${inp.sma > 0 ? 'ATR%' : '50 SMA'} fehlt`
-    : `${fmt(r.ext, 1)}× ATR über der 50 SMA ${r.ext <= 4 ? '(höchstens 4×)' : '— mehr als 4×, zu weit gelaufen'}`);
+  const x = extCheck(ref, inp.sma, atrAbs);
+  Object.assign(r, { ext: x.ext, ext_sun: x.sun }); add(x.ok, x.txt);
   add(r.shares > 0, r.shares > 0
     ? `${r.shares} Stück${r.capped ? ` · durch die Kapitalgrenze ${fmt(env.posCap, 0)} % gekürzt` : ''}`
     : 'Risiko reicht nicht für 1 Stück');
@@ -2388,7 +2410,8 @@ function setOrderWeg(weg) {
   OD.weg = weg;
   document.querySelectorAll('#od-seg button').forEach(b => b.classList.toggle('on', b.dataset.weg === weg));
   const show = (id, on) => { document.getElementById(id).style.display = on ? '' : 'none'; };
-  show('od-in-10min', weg === '10min'); show('od-in-gap', weg === 'gap'); show('od-in-both', weg !== 'standard');
+  show('od-in-10min', weg === '10min'); show('od-in-gap', weg === 'gap'); show('od-ausl-field', weg !== 'standard'); show('od-ticks', weg !== 'standard');
+  show('od-in-both', weg !== 'standard' || !odEmbedded());
   show('od-3s-row', weg !== 'gap'); show('btn-od-send', weg !== 'gap'); show('btn-od-papier', weg !== 'standard');
   renderOrder();
 }
@@ -2462,7 +2485,7 @@ async function sendOrderFenster() {
       signal: AbortSignal.timeout(20000) })).json();
     if (!j.ok) return showToast('Abgelehnt: ' + j.error, 'error');
     merkeOrder(id, k.ticker, { weg, ...o, mode: j.mode, ...(weg === 'standard' ? {} : { ausloeser: document.getElementById('od-ausl').value }) });
-    if (weg !== 'standard' && odSma() > 0) updateKandidat(id, x => { x.sma50 = odSma(); });
+    if (odSma() > 0) updateKandidat(id, x => { x.sma50 = odSma(); });
     showToast(`${j.mode}: ${j.text} — in TWS prüfen und übermitteln`, 'success');
     if (!odEmbedded()) closeModal('modal-order');
   } catch { showToast('Keine Antwort von der Brücke — in TWS prüfen, ob die Order angelegt wurde', 'error'); }
@@ -2476,7 +2499,7 @@ function savePapier() {
   const p = { id: genId(), datum, weg, erfasst: new Date().toISOString(),
     nachtraeglich: weg === 'gap' && et.date === datum && et.min >= 570,
     ausloeser: ausl, peers: document.getElementById('od-peers').checked, qqq_run: document.getElementById('od-run').checked,
-    ext: n4(r.ext), atr_abs: n4(r.atrAbs), sma50: i.sma || null, risk_eur: n4(r.risk),
+    ext: n4(r.ext), ext_sun: n4(r.ext_sun), atr_abs: n4(r.atrAbs), sma50: i.sma || null, risk_eur: n4(r.risk),
     trigger: n4(r.trigger), limit: n4(r.limit),
     checks_ok: r.checks.every(c => c.st === 'pass'), checks: r.checks,
     ...(weg === 'gap' ? { premarket: i.p } : { bar1: { h: i.h, l: i.l, c: i.c } }),
