@@ -2240,7 +2240,7 @@ function orderPlan(k, weg, inp, env) {
     if (!atrAbs)  return { ...r, msg: odEmbedded() ? 'Oben ATR% eintragen.' : 'Beim Kandidaten fehlt ATR% — bitte über „Bearbeiten“ nachtragen.', err: true };
     ref = P;
     // STP LMT knapp unter dem Premarket-Kurs: loest zur Eroeffnung aus. Spanne < 1 %, sonst lehnt die Bruecke ab.
-    r.trigger = P * 0.996; r.limit = P * 1.005;
+    r.trigger = P * 0.997; r.limit = P * 1.005;
     r.varianten = [0.5, 0.75].map(f => {
       const stop = P - atrAbs * f, rps = r.limit - stop;
       return { faktor: f, stop, rps, ...size(r.limit, rps) };
