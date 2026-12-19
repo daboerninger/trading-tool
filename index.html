@@ -253,7 +253,16 @@
     .od-warn .link-btn { color: inherit; }
     .od-checks { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
     .od-tick { display: flex; gap: 8px; align-items: center; font-size: var(--fs-base); color: var(--text-dim); cursor: pointer; }
-    .od-tick input { width: auto; margin: 0; }
+    .od-tick { min-height: 32px; }
+    .od-tick input { width: 18px; height: 18px; margin: 0; flex: none; }
+    .od-grund { margin-top: 12px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--amber-dim); color: var(--amber); font-size: var(--fs-base); }
+    .od-grund:empty { display: none; }
+    .od-grund.fail { background: var(--red-dim, var(--amber-dim)); color: var(--red); }
+    @media (max-width: 640px) {
+      #od-body input[type=number], #od-body select { font-size: 16px; }   /* sonst zoomt das iPhone beim Antippen */
+      #od-body .modal-actions .btn { flex: 1 1 0; }
+      #btn-od-send { flex-basis: 100% !important; order: -1; }
+    }
     .modal-title { font-size: var(--fs-lg); font-weight: 600; margin-bottom: 24px; }
     .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 24px; }
 
@@ -557,22 +566,23 @@
     <div id="od-warn"></div>
     <div class="fs-sm c-muted mb-12" id="od-info"></div>
     <div id="od-in-10min" class="grid-3 mb-12">
-      <div class="field"><label>Hoch 1. Kerze</label><input type="number" id="od-h" step="0.01" inputmode="decimal"></div>
-      <div class="field"><label>Tief 1. Kerze</label><input type="number" id="od-l" step="0.01" inputmode="decimal"></div>
-      <div class="field"><label>Schluss 1. Kerze</label><input type="number" id="od-c" step="0.01" inputmode="decimal"></div>
+      <div class="field"><label for="od-h">Hoch</label><input type="number" id="od-h" step="0.01" inputmode="decimal"></div>
+      <div class="field"><label for="od-l">Tief</label><input type="number" id="od-l" step="0.01" inputmode="decimal"></div>
+      <div class="field"><label for="od-c">Schluss</label><input type="number" id="od-c" step="0.01" inputmode="decimal"></div>
     </div>
-    <div id="od-in-gap" class="field mb-12"><label>Premarket-Kurs</label><input type="number" id="od-p" step="0.01" inputmode="decimal"></div>
+    <div id="od-in-gap" class="field mb-12"><label for="od-p">Premarket-Kurs</label><input type="number" id="od-p" step="0.01" inputmode="decimal"></div>
     <div id="od-in-both">
       <div class="grid-2 mb-12">
-        <div class="field" id="od-sma-field"><label title="Durchschnittskurs der letzten 50 Tage. Daraus rechnet das Tool, wie weit die Aktie schon gelaufen ist.">50 SMA</label><input type="number" id="od-sma" step="0.01" inputmode="decimal"></div>
-        <div class="field" id="od-ausl-field"><label>Auslöser (Pflicht)</label>
+        <div class="field" id="od-sma-field"><label title="Durchschnittskurs der letzten 50 Tage. Daraus rechnet das Tool, wie weit die Aktie schon gelaufen ist." for="od-sma">50 SMA</label><input type="number" id="od-sma" step="0.01" inputmode="decimal"></div>
+        <div class="field" id="od-ausl-field"><label for="od-ausl">Auslöser (Pflicht)</label>
           <select id="od-ausl"><option value="">— wählen</option><option value="nachricht">Eigene Nachricht</option><option value="gruppe">Gruppe läuft</option><option value="markt">Nur der Markt</option></select></div>
       </div>
-      <div id="od-ticks"><label class="od-tick"><input type="checkbox" id="od-peers"> Peers stark und im Plus</label>
+      <div id="od-ticks"><div class="fs-sm c-muted">Nur zum Auswerten, sperrt nichts:</div><label class="od-tick"><input type="checkbox" id="od-peers"> Peers stark und im Plus</label>
       <label class="od-tick mt-4"><input type="checkbox" id="od-run"> QQQ in 3 Tagen 3 bis 5 % gelaufen</label></div>
     </div>
     <div class="od-out" id="od-out"></div>
     <label class="od-tick mt-12" id="od-3s-row"><input type="checkbox" id="od-3s"> <span id="od-3s-txt">3-Stopp-Modell</span></label>
+    <div class="od-grund" id="od-grund" role="status"></div>
     <div class="fs-sm c-muted mt-12" id="od-status"></div>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="btn-od-cancel">Schließen</button>
@@ -893,7 +903,7 @@ function openModal(id) {
   const m = document.getElementById(id);
   modalReturn[id] = document.activeElement;
   m.inert = false; m.classList.add('open');
-  setTimeout(() => m.querySelector('input:not([type=hidden]):not([disabled]),select,textarea')?.focus(), 30);
+  setTimeout(() => [...m.querySelectorAll('input:not([type=hidden]):not([disabled]),select,textarea')].find(x => x.offsetParent)?.focus(), 30);
 }
 function closeModal(id) {
   const m = document.getElementById(id);
@@ -2065,7 +2075,7 @@ function renderKandidaten() {
               <td class="k-act">
                 <button class="btn btn-success btn-sm btn-k-order" data-id="${k.id}" title="Order vorbereiten: Standard, 10-Min-Kerze oder Gap-Open auf Papier">Order</button>
                 <button class="btn btn-primary btn-sm btn-k-trade" data-id="${k.id}" title="Als offene Position erfassen">Erfassen</button>
-                <button class="btn btn-ghost btn-sm btn-k-edit" data-id="${k.id}" title="In den Rechner laden — dort auch „An TWS senden“">Bearbeiten</button>
+                <button class="btn btn-ghost btn-sm btn-k-edit" data-id="${k.id}" title="In den Rechner laden, dort auch als Order senden">Bearbeiten</button>
                 <details class="k-more"><summary class="btn btn-ghost btn-sm" title="Weitere Aktionen">⋯</summary>
                   <span class="k-menu">
                     <button class="btn btn-ghost btn-sm btn-k-pass" data-id="${k.id}">Pass</button>
@@ -2275,7 +2285,7 @@ function extCheck(kurs, sma, atrAbs) {
   if (!(sma > 0 && atrAbs > 0 && kurs > 0))
     return { ext: null, sun: null, ok: null, txt: `Abstand zur 50 SMA nicht prüfbar — ${sma > 0 ? 'ATR%' : '50 SMA'} fehlt` };
   const ext = (kurs - sma) / atrAbs, sun = ext * kurs / sma, ok = ext <= EXT_MAX;
-  return { ext, sun, ok, txt: `${fmt(ext, 1)}× ATR über der 50 SMA ${ok ? `(höchstens ${EXT_MAX}×)` : `— mehr als ${EXT_MAX}×, zu weit gelaufen`} · nach Jeff Sun ${fmt(sun, 1)}×` };
+  return { ext, sun, ok, txt: `${fmt(ext, 1)}× ATR über der 50 SMA ${ok ? `(höchstens ${EXT_MAX}×)` : `— mehr als ${EXT_MAX}×, zu weit gelaufen`} · Jeff Sun ${fmt(sun, 1)}×` };
 }
 
 function orderPlan(k, weg, inp, env) {
@@ -2391,17 +2401,21 @@ async function openOrder(id) {
   if (!k) return;
   odHome();
   document.getElementById('od-title').textContent = `Order · ${k.ticker}`;
-  document.getElementById('od-sma').value = k.sma50 ?? '';
+  const sma = document.getElementById('od-sma');
+  if (OD.key !== id + orderTag() || !sma.value) sma.value = k.sma50 ?? '';
   openModal('modal-order');
+  // Steht die 50 SMA schon da, kein Feld anspringen (am Handy ginge sonst sofort die Tastatur auf)
+  if (sma.value) setTimeout(() => document.querySelector('#od-seg .on')?.focus(), 40);
   await odStart(id);
 }
 
 async function odStart(id) {
-  Object.assign(OD, { id, bridge: null, waiting: [], bridgeTxt: 'Brücke wird geprüft…' });
-  ['od-h','od-l','od-c','od-p','od-ausl'].forEach(i => { document.getElementById(i).value = ''; });
-  document.getElementById('od-peers').checked = document.getElementById('od-run').checked = false;
+  const key = id + orderTag(), gleich = OD.key === key;   // versehentlich geschlossen: Eingaben bleiben
+  Object.assign(OD, { id, key, bridge: null, waiting: [], bridgeTxt: 'Brücke wird geprüft…' });
+  if (!gleich) ['od-h','od-l','od-c','od-p','od-ausl'].forEach(i => { document.getElementById(i).value = ''; });
+  if (!gleich) document.getElementById('od-peers').checked = document.getElementById('od-run').checked = false;
   document.getElementById('od-3s').checked = localStorage.getItem('tt_3stops') === '1';
-  setOrderWeg('standard');
+  setOrderWeg(gleich ? OD.weg : 'standard');
   await odBridge();
   if (OD.id === id) renderOrder();
 }
@@ -2409,6 +2423,7 @@ async function odStart(id) {
 function setOrderWeg(weg) {
   OD.weg = weg;
   document.querySelectorAll('#od-seg button').forEach(b => b.classList.toggle('on', b.dataset.weg === weg));
+  document.querySelectorAll('#od-seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.weg === weg));
   const show = (id, on) => { document.getElementById(id).style.display = on ? '' : 'none'; };
   show('od-in-10min', weg === '10min'); show('od-in-gap', weg === 'gap'); show('od-ausl-field', weg !== 'standard'); show('od-ticks', weg !== 'standard');
   show('od-in-both', weg !== 'standard' || !odEmbedded());
@@ -2454,13 +2469,17 @@ function renderOrder() {
   const sp = OD.weg !== 'gap' && r.ready ? odSplit(r) : null;
   document.getElementById('od-3s-txt').textContent = '3-Stopp-Modell' + (sp?.stops ? ': ' + sp.stops.map(x => `${x.qty}× ${fmt(x.price)}`).join(' / ') : '');
   const ausl = document.getElementById('od-ausl').value;
-  const grund = !r.ready ? ''
-    : OD.weg !== 'standard' && !ausl ? 'Auslöser wählen.'
-    : sp?.error || (r.checks.some(c => c.st === 'fail') ? 'Prüfung nicht bestanden — kein Versand.' : '');
+  const rot = r.ready ? r.checks.filter(c => c.st === 'fail').length : 0;
+  const fehlt = r.ready && OD.weg !== 'standard' && !ausl;
+  const grund = rot ? (OD.weg === 'gap' ? 'Prüfung nicht bestanden: kein gültiger Testfall.' : 'Kein Kauf: Prüfung nicht bestanden, Versand gesperrt.')
+    : fehlt ? 'Noch den Auslöser wählen.' : sp?.error || '';
+  const gEl = document.getElementById('od-grund');
+  if (gEl.textContent !== grund) gEl.textContent = grund;
+  gEl.classList.toggle('fail', rot > 0);
   OD.plan = r; OD.split = sp; OD.grund = grund;
   document.getElementById('btn-od-papier').disabled = !r.ready || !ausl;
   document.getElementById('btn-od-send').disabled = !r.ready || !!grund || !OD.bridge || OD.busy;
-  document.getElementById('od-status').textContent = OD.weg === 'gap' ? (r.ready ? grund.replace(' — kein Versand', '') : '') : [grund, OD.bridgeTxt].filter(Boolean).join(' · ');
+  document.getElementById('od-status').textContent = OD.weg === 'gap' ? '' : OD.bridgeTxt;
 }
 
 async function sendOrderFenster() {
@@ -2487,6 +2506,7 @@ async function sendOrderFenster() {
     merkeOrder(id, k.ticker, { weg, ...o, mode: j.mode, ...(weg === 'standard' ? {} : { ausloeser: document.getElementById('od-ausl').value }) });
     if (odSma() > 0) updateKandidat(id, x => { x.sma50 = odSma(); });
     showToast(`${j.mode}: ${j.text} — in TWS prüfen und übermitteln`, 'success');
+    OD.key = null;
     if (!odEmbedded()) closeModal('modal-order');
   } catch { showToast('Keine Antwort von der Brücke — in TWS prüfen, ob die Order angelegt wurde', 'error'); }
   finally { OD.busy = false; renderOrder(); }
@@ -2541,7 +2561,9 @@ function renderPapier() {
 
 // Brueckenstatus auffrischen, solange die Order-Ansicht sichtbar ist
 setInterval(async () => { if (!OD.busy && document.getElementById('od-body')?.checkVisibility?.({ visibilityProperty: true }) && (odEmbedded() || document.getElementById('modal-order').classList.contains('open'))) { await odBridge(); renderOrder(); } }, 30000);
-document.getElementById('od-seg').addEventListener('click', e => { const b = e.target.closest('[data-weg]'); if (b) setOrderWeg(b.dataset.weg); });
+document.getElementById('od-seg').addEventListener('click', e => { const b = e.target.closest('[data-weg]'); if (!b) return; setOrderWeg(b.dataset.weg);
+  // Cursor gleich ins erste leere Feld des Wegs
+  ({ '10min': ['od-h', 'od-l', 'od-c'], gap: ['od-p'] }[OD.weg] || []).map(i => document.getElementById(i)).find(x => !x.value)?.focus(); });
 ['od-h','od-l','od-c','od-p','od-sma'].forEach(i => document.getElementById(i).addEventListener('input', renderOrder));
 ['od-ausl','od-3s'].forEach(i => document.getElementById(i).addEventListener('change', renderOrder));
 document.getElementById('btn-od-send').addEventListener('click', sendOrderFenster);
