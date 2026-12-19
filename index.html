@@ -559,7 +559,7 @@
     <div class="seg od-seg" id="od-seg">
       <button type="button" data-weg="standard">Standard</button>
       <button type="button" data-weg="10min">10-Min-Kerze</button>
-      <button type="button" data-weg="gap">Gap-Open (Papier)</button>
+      <button type="button" data-weg="gap">Gap-Open</button>
     </div>
     <div id="od-warn"></div>
     <div class="fs-sm c-muted mb-12" id="od-info"></div>
@@ -569,6 +569,8 @@
       <div class="field"><label for="od-c">Schluss</label><input type="number" id="od-c" step="0.01" inputmode="decimal"></div>
     </div>
     <div id="od-in-gap" class="field mb-12"><label for="od-p">Premarket-Kurs</label><input type="number" id="od-p" step="0.01" inputmode="decimal"></div>
+    <div id="od-gap-stop" class="field mb-12"><label>Stopp-Abstand</label><div class="seg od-seg" id="od-faktor">
+      <button type="button" data-faktor="0.5">½ ATR</button><button type="button" data-faktor="0.75">¾ ATR</button></div></div>
     <div id="od-in-both">
       <div class="grid-2 mb-12">
         <div class="field" id="od-sma-field"><label title="Durchschnittskurs der letzten 50 Tage. Daraus rechnet das Tool, wie weit die Aktie schon gelaufen ist." for="od-sma">50 SMA</label><input type="number" id="od-sma" step="0.01" inputmode="decimal"></div>
@@ -600,7 +602,6 @@
     <div class="fs-sm c-muted mt-12" id="od-status"></div>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="btn-od-cancel">Schließen</button>
-      <button class="btn btn-ghost" id="btn-od-papier">Als Papiertrade merken</button>
       <button class="btn btn-success" id="btn-od-send">An TWS senden</button>
     </div>
     </div></div>
@@ -1908,7 +1909,7 @@ function initKandidaten() {
       <span class="text-muted">Risk/ATR = ATR% ÷ Stopp% · Minimum 1 · ≥2 ★ · ≥3 ★★ · blass = unter der Schwelle</span>
     </div>
     <div id="kandidaten-list"></div>
-    <div id="papier-list"></div>`;
+    <div id="gap-list"></div>`;
   renderKandidaten();
 }
 
@@ -1925,7 +1926,7 @@ function riskAtrKanonisch(k) {
 function renderKandidaten() {
   const list = document.getElementById('kandidaten-list');
   if (!list) return;
-  renderPapier();
+  renderGapTest();
   const all = LS.get(KEY_KANDIDATEN).filter(k => k.status === 'kandidat')
     .sort((a,b) => (riskAtrKanonisch(b) || 0) - (riskAtrKanonisch(a) || 0)); // beste (= groesste) zuerst
 
@@ -1981,7 +1982,7 @@ function renderKandidaten() {
               <td data-label="Alter" title="angelegt ${fmtDate(k.datum)}">${alter == null ? '—' : alter === 0 ? 'heute' : alter + ' HT'}</td>
               <td data-label="Theme">${thChipFor(k.ticker, k.theme) || (themeKurz ? `<span class="badge badge-gray k-theme" title="${(k.theme || '').replace(/"/g, '&quot;')}">${themeKurz}</span>` : '—')}</td>
               <td class="k-act">
-                <button class="btn btn-success btn-sm btn-k-order" data-id="${k.id}" title="Order vorbereiten: Standard, 10-Min-Kerze oder Gap-Open auf Papier">Order</button>
+                <button class="btn btn-success btn-sm btn-k-order" data-id="${k.id}" title="Order vorbereiten: Standard, 10-Min-Kerze oder Gap-Open">Order</button>
                 <button class="btn btn-primary btn-sm btn-k-trade" data-id="${k.id}" title="Als offene Position erfassen">Erfassen</button>
                 <button class="btn btn-ghost btn-sm btn-k-edit" data-id="${k.id}" title="In den Rechner laden, dort auch als Order senden">Bearbeiten</button>
                 <details class="k-more"><summary class="btn btn-ghost btn-sm" title="Weitere Aktionen">⋯</summary>
@@ -2033,7 +2034,7 @@ function renderKandidaten() {
           id: genId(), ticker: k.ticker,
           kaufdatum: kaufdatum || new Date().toISOString().split('T')[0],
           entry: kaufkurs, aktien: k.aktien,
-          entry_methode: lo?.weg === '10min' ? '10min' : k.entry_methode || 'tages', bar1: lo?.bar1 || k.bar1 || null,
+          entry_methode: ['10min', 'gap'].includes(lo?.weg) ? lo.weg : k.entry_methode || 'tages', bar1: lo?.bar1 || k.bar1 || null,
           stopp_hard: k.stopp_hard,
           stopp_066r: +(k.stopp_hard + rps * 0.34).toFixed(4),
           stopp_033r: +(k.stopp_hard + rps * 0.67).toFixed(4),
@@ -2075,7 +2076,7 @@ function renderKandidaten() {
         LS.set(KEY_POS, positions);
         const all = LS.get(KEY_KANDIDATEN);
         const idx = all.findIndex(x => x.id === btn.dataset.id);
-        if (idx >= 0) { all[idx].status = 'traded'; (all[idx].orders || []).forEach(o => { o.erledigt = o.erledigt || new Date().toISOString(); }); LS.set(KEY_KANDIDATEN, all); saveToFirestore('kandidaten', all[idx]); }
+        if (idx >= 0) { all[idx].status = 'traded'; (all[idx].orders || []).forEach(o => { if (o.id === lo?.id) o.gekauft = true; o.erledigt = o.erledigt || new Date().toISOString(); }); LS.set(KEY_KANDIDATEN, all); saveToFirestore('kandidaten', all[idx]); }
         saveToFirestore('positions', pos);
         closeModal('modal-erfassen');
         showToast(`${k.ticker} als offene Position erfasst`, 'success');
@@ -2143,11 +2144,11 @@ function renderKandidaten() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// ORDER-FENSTER (19.12.2026) — Standard, 1. 10-Min-Kerze, Gap-Open auf Papier
-// Gap-Open sendet NIE an TWS: Vorwaertstest, keine Regel. Papiertrades und gesendete
-// Orders liegen am Kandidaten (papier[], orders[]), deshalb keine neue Sammlung noetig.
+// ORDER-FENSTER (19.12.2026) — Standard, 1. 10-Min-Kerze, Gap-Open
+// Gap-Open wird seit 19.12.2026 LIVE getestet (Daniel: kein Papiertrade). Gesendete Orders liegen
+// mit allen Testdaten am Kandidaten (orders[]), deshalb keine neue Sammlung noetig.
 // ═══════════════════════════════════════════════════════════════════════════════
-const OD = { id: null, weg: 'standard', bridge: null, waiting: [] };
+const OD = { id: null, weg: 'standard', faktor: 0.5, bridge: null, waiting: [] };
 const odNum = id => parseFloat(document.getElementById(id)?.value) || 0;
 const AUSLOESER = { nachricht: 'Eigene Nachricht', gruppe: 'Gruppe', markt: 'Nur Markt' };
 
@@ -2185,7 +2186,7 @@ function merkeOrder(id, ticker, o) {
 }
 
 // Reine Rechnung ohne DOM. Stueckzahl wie im Rechner: Risiko / Risiko je Stueck, gerundet,
-// begrenzt durch die Kapitalgrenze. Gap-Open rechnet ab dem Premarket-Kurs (Papier-Fill = Open).
+// begrenzt durch die Kapitalgrenze. Gap-Open misst den Stopp ab dem Premarket-Kurs, Risiko ab Limit.
 // Abstand zur 50 SMA. Es sperrt Daniels Formel: (Kurs - SMA) / ATR$. Daneben steht der Wert nach
 // Jeff Sun: % ueber der SMA / ATR% (beides auf den aktuellen Kurs) — strenger, weil er weit gelaufene
 // Titel staerker gewichtet. Gap-Test 19.12.2026: seine Formel sortierte nicht besser aus.
@@ -2238,12 +2239,15 @@ function orderPlan(k, weg, inp, env) {
     if (!(P > 0)) return { ...r, msg: 'Premarket-Kurs eintragen.' };
     if (!atrAbs)  return { ...r, msg: odEmbedded() ? 'Oben ATR% eintragen.' : 'Beim Kandidaten fehlt ATR% — bitte über „Bearbeiten“ nachtragen.', err: true };
     ref = P;
-    r.trigger = P * 0.995; r.limit = P * 1.005;
+    // STP LMT knapp unter dem Premarket-Kurs: loest zur Eroeffnung aus. Spanne < 1 %, sonst lehnt die Bruecke ab.
+    r.trigger = P * 0.996; r.limit = P * 1.005;
     r.varianten = [0.5, 0.75].map(f => {
-      const rps = atrAbs * f;
-      return { faktor: f, entry: P, stop: P - rps, rps, ...size(P, rps) };
+      const stop = P - atrAbs * f, rps = r.limit - stop;
+      return { faktor: f, stop, rps, ...size(r.limit, rps) };
     });
-    Object.assign(r, { stop: r.varianten[0].stop, rps: r.varianten[0].rps, shares: r.varianten[0].shares, capped: r.varianten[0].capped });
+    const v = r.varianten.find(x => x.faktor === inp.faktor) || r.varianten[0];
+    Object.assign(r, v);
+    add(r.stop < r.trigger, r.stop < r.trigger ? 'Stopp liegt unter dem Einstieg' : 'ATR zu klein: Stopp liegt nicht unter dem Einstieg');
     add(P > k.entry, P > k.entry ? `Kurs über dem bisherigen Limit ${fmt(k.entry)}` : `Kein Gap über das Limit ${fmt(k.entry)} — normale Order nehmen`);
   }
   const dist = (ref - r.stop) / ref * 100;
@@ -2260,7 +2264,7 @@ function orderPlan(k, weg, inp, env) {
 const odEnv = () => ({ depot: parseFloat(localStorage.getItem('tt_depot')) || 0, posCap: parseFloat(localStorage.getItem('tt_poscap')) || 25 });
 const odEmbedded = () => !!document.getElementById('od-body')?.closest('#calc-od-slot');
 const odSma = () => odNum(odEmbedded() ? 'c-sma50' : 'od-sma');
-const odInp = () => ({ h: odNum('od-h'), l: odNum('od-l'), c: odNum('od-c'), p: odNum('od-p'), sma: odSma() });
+const odInp = () => ({ h: odNum('od-h'), l: odNum('od-l'), c: odNum('od-c'), p: odNum('od-p'), faktor: OD.faktor, sma: odSma() });
 // Beim Bearbeiten zaehlt der aktuelle Stand im Rechner, auch wenn er noch nicht gespeichert ist.
 function odKandidat() {
   const k = LS.get(KEY_KANDIDATEN).find(x => x.id === OD.id);
@@ -2272,7 +2276,7 @@ function odKandidat() {
 }
 // Rechner im alten Modus „1. 10-Min-Bar“: die Kerze steht dann oben, nicht in der Order-Ansicht
 const odQuick = () => odEmbedded() && document.getElementById('quick-card')?.style.display !== 'none';
-// Order und Papiertrade haengen am Kandidaten. Neuer Titel: vorhandenen Kandidaten nehmen, sonst anlegen.
+// Orders haengen am Kandidaten. Neuer Titel: vorhandenen Kandidaten nehmen, sonst anlegen.
 function odSichern() {
   if (OD.id) return OD.id;
   const da = LS.get(KEY_KANDIDATEN).filter(x => x.ticker === calcState.ticker && x.status === 'kandidat').pop();
@@ -2319,7 +2323,7 @@ async function openOrder(id) {
 async function odStart(id) {
   const key = id ? id + orderTag() : null, gleich = !!id && OD.key === key;   // versehentlich geschlossen: Eingaben bleiben
   Object.assign(OD, { id, key, bridge: null, waiting: [], bridgeTxt: 'Brücke wird geprüft…' });
-  if (!gleich) { ['od-h','od-l','od-c','od-p','od-ausl','c-start-et'].forEach(i => { document.getElementById(i).value = ''; }); SPLIT.forShares = -1; updateStartHint(); }
+  if (!gleich) { ['od-h','od-l','od-c','od-p','od-ausl','c-start-et'].forEach(i => { document.getElementById(i).value = ''; }); SPLIT.forShares = -1; OD.faktor = 0.5; updateStartHint(); }
   if (!gleich) document.getElementById('od-peers').checked = document.getElementById('od-run').checked = false;
   document.getElementById('od-3s').checked = localStorage.getItem('tt_3stops') === '1';
   setOrderWeg(gleich ? OD.weg : odQuick() ? '10min' : 'standard');
@@ -2335,8 +2339,15 @@ function setOrderWeg(weg) {
   const show = (id, on) => { document.getElementById(id).style.display = on ? '' : 'none'; };
   show('od-in-10min', weg === '10min' && !odQuick()); show('od-start', weg === 'standard'); show('od-in-gap', weg === 'gap'); show('od-ausl-field', weg !== 'standard'); show('od-ticks', weg !== 'standard');
   show('od-in-both', weg !== 'standard' || !odEmbedded());
-  show('od-3s-row', weg !== 'gap'); show('btn-od-send', weg !== 'gap'); show('btn-od-papier', weg !== 'standard');
+  show('od-3s-row', weg !== 'gap'); show('od-gap-stop', weg === 'gap');
   renderOrder();
+}
+
+// Der Premarket-Kurs gilt nur am selben Morgen; nach der Eroeffnung waere es kein Kauf zum Open mehr.
+function gapZeit(heute, min) {
+  if (heute && min >= 570) return 'Die Eröffnung ist vorbei: bitte den Weg „10-Min-Kerze“ nehmen.';
+  if (!heute || min < 240) return `Gap-Open geht nur am Handelstag zwischen ${etToLocal('04:00')} und ${etToLocal('09:30')} Uhr.`;
+  return '';
 }
 
 function renderOrder() {
@@ -2348,13 +2359,12 @@ function renderOrder() {
     standard: `Kein Gap: Order wie geplant. Nur senden, wenn der Premarket-Kurs nicht über dem Limit ${fmt(k.entry)} liegt.`,
     '10min': heute && et.min < 580 ? `Gap über das Limit: Die erste Kerze ist um ${etToLocal('09:40')} Uhr fertig.`
       : 'Gap über das Limit: Werte der ersten 10-Minuten-Kerze eintragen.',
-    gap: heute && et.min >= 570 ? 'Die Eröffnung ist vorbei — der Fall wird als nachträglich markiert und zählt nicht zum Test.'
-      : 'Kauf zur Eröffnung, nur auf Papier. Es geht keine Order an TWS.',
+    gap: 'Kauf zur Eröffnung, höchstens bis zum Limit. Öffnet die Aktie außerhalb von Trigger und Limit, bleibt die Order liegen und kann später am Tag noch kaufen: dann in TWS löschen.',
   }[OD.weg];
 
   const offen = offeneOrders(k.ticker);
   const wartet = OD.waiting.some(w => w.startsWith(k.ticker + ' '));
-  document.getElementById('od-warn').innerHTML = OD.weg === 'gap' || !(offen.length || wartet) ? '' :
+  document.getElementById('od-warn').innerHTML = !(offen.length || wartet) ? '' :
     `<div class="od-warn"><strong>Achtung, Doppelkauf möglich.</strong> ` + (offen.length
       ? offen.map(o => `Gesendet ${fmtDate(o.ts)}: ${o.shares} Stk. ${fmt(o.trigger)} / ${fmt(o.limit)} (${escHtml(o.mode || '')}) <button type="button" class="link-btn" data-od-done="${o.id}" data-kid="${o.kid}">in TWS gelöscht oder verfallen</button>`).join('<br>')
       : 'Die Brücke wartet noch auf eine frühere Order dieses Titels. In TWS prüfen.') + '</div>';
@@ -2364,11 +2374,10 @@ function renderOrder() {
   if (!r.ready) {
     out.innerHTML = `<div class="${r.err ? 'c-red' : 'c-muted'}">${r.msg || (odEmbedded() ? 'Oben Einstieg und Low of Day eintragen.' : 'Beim Kandidaten fehlen Einstieg oder Stopp.')}</div>`;
   } else {
-    const werte = OD.weg === 'gap'
-      ? row('Einstieg zur Eröffnung', `um ${fmt(odNum('od-p'))}`)
-        + r.varianten.map((v, i) => row(`Stopp ${i ? '¾' : '½'} ATR`, `${fmt(v.stop)} · ${v.shares} Stk. · Risiko ${fmt(v.shares * v.rps)} €`, i ? '' : 'red')).join('')
-      : row('Trigger / Limit', `${fmt(r.trigger)} / ${fmt(r.limit)}`) + row('Stopp', fmt(r.stop), 'red')
-        + row('Stück', r.shares, 'big') + row('Risiko', `${fmt(r.shares * r.rps)} €${OD.weg === '10min' || k.kapitalbegrenzt ? ` (geplant ${fmt(r.risk)} €)` : ''}`);
+    const andere = OD.weg === 'gap' && r.varianten.find(v => v.faktor !== r.faktor);
+    const werte = row('Trigger / Limit', `${fmt(r.trigger)} / ${fmt(r.limit)}`) + row('Stopp', fmt(r.stop), 'red')
+        + row('Stück', r.shares, 'big') + row('Risiko', `${fmt(r.shares * r.rps)} €${OD.weg !== 'standard' || k.kapitalbegrenzt ? ` (geplant ${fmt(r.risk)} €)` : ''}`)
+        + (andere ? row(`Zum Vergleich: ${andere.faktor === 0.5 ? '½' : '¾'} ATR`, `${fmt(andere.stop)} · ${andere.shares} Stk.`) : '');
     const farbe = { pass: 'var(--green)', warn: 'var(--amber)', fail: 'var(--red)' };
     out.innerHTML = werte + `<div class="od-checks">${r.checks.map(c =>
       `<div class="check-item"><div class="check-dot ${c.st}"></div><span style="color:${farbe[c.st]}">${c.txt}</span></div>`).join('')}</div>`;
@@ -2378,7 +2387,8 @@ function renderOrder() {
   const ausl = document.getElementById('od-ausl').value;
   const rot = r.ready ? r.checks.filter(c => c.st === 'fail').length : 0;
   const fehlt = r.ready && OD.weg !== 'standard' && !ausl;
-  const grund = rot ? (OD.weg === 'gap' ? 'Prüfung nicht bestanden: kein gültiger Testfall.' : 'Kein Kauf: Prüfung nicht bestanden, Versand gesperrt.')
+  const grund = rot ? 'Kein Kauf: Prüfung nicht bestanden, Versand gesperrt.'
+    : OD.weg === 'gap' && gapZeit(heute, et.min) ? gapZeit(heute, et.min)
     : r.ready && odEmbedded() && !k.ticker ? 'Oben noch den Ticker eintragen.'
     : r.ready && odEmbedded() && !(k.entry > 0 && k.stopp_hard > 0) ? 'Oben noch Einstieg und Low of Day eintragen.'
     : r.ready && odEmbedded() && calcState.edgeMulti > 1 && !calcState.multiGrund ? '125 % braucht oben eine Begründung.'
@@ -2389,15 +2399,16 @@ function renderOrder() {
   if (gEl.textContent !== grund) gEl.textContent = grund;
   gEl.classList.toggle('fail', rot > 0);
   OD.plan = r; OD.split = sp; OD.grund = grund;
-  document.getElementById('btn-od-papier').disabled = !r.ready || !ausl || (odEmbedded() && !(k.ticker && k.entry > 0 && k.stopp_hard > 0));
+  document.querySelectorAll('#od-faktor button').forEach(b => { const an = +b.dataset.faktor === OD.faktor; b.classList.toggle('on', an); b.setAttribute('aria-pressed', an); });
+  document.getElementById('btn-od-send').textContent = { LIVE: 'Live an TWS senden', PAPER: 'An Paper-TWS senden' }[OD.bridge] || 'An TWS senden';
   document.getElementById('btn-od-send').disabled = !r.ready || !!grund || !OD.bridge || OD.busy;
-  document.getElementById('od-status').innerHTML = OD.weg === 'gap' ? '' : OD.bridge
+  document.getElementById('od-status').innerHTML = OD.bridge
     ? `Brücke bereit · <strong style="color:${OD.bridge === 'LIVE' ? 'var(--red)' : 'var(--green)'}">${escHtml(OD.bridge)}</strong>` : escHtml(OD.bridgeTxt);
 }
 
 async function sendOrderFenster() {
   const k = odKandidat(), r = OD.plan;
-  if (!k || OD.busy || OD.weg === 'gap' || !r?.ready || OD.grund) return;
+  if (!k || OD.busy || !r?.ready || OD.grund) return;
   OD.busy = true; renderOrder();
   try {
     const { weg } = OD, startEt = OD.weg === 'standard' ? readStartEt() : '', split = OD.split, env = odEnv(), zeigte = OD.bridge;
@@ -2408,11 +2419,15 @@ async function sendOrderFenster() {
     const offen = r.checks.filter(c => c.st === 'warn').map(c => '\n⚠️ ' + c.txt).join('');
     const o = { shares: r.shares, trigger: +r.trigger.toFixed(2), limit: +r.limit.toFixed(2), stop: +r.stop.toFixed(2) };
     if (startEt === null) return;
+    const n4 = x => x == null ? null : +x.toFixed(4);
+    const gz = () => { const t = etNow(); return weg === 'gap' ? gapZeit(t.date === orderTag(), t.min) : ''; };
+    if (gz()) return showToast(gz(), 'error');
     if (!confirm(`[${OD.bridge}]  ${k.ticker}: KAUF ${o.shares} Stk. · Trigger ${fmt(o.trigger)} · Limit ${fmt(o.limit)} · Stopp ${fmt(o.stop)}`
       + (split ? `\nNach dem Kauf teilt die Brücke auf: ${split.stops.map(x => `${x.qty}× ${fmt(x.price)}`).join(' / ')}` : '')
-      + (startEt ? `\nKauf gültig ab ${startEt} US-Zeit = ${etToLocal(startEt)} Uhr bei dir` : weg === 'standard' ? '\nKauf gültig sofort ab Börseneröffnung' : '') + offen
+      + (startEt ? `\nKauf gültig ab ${startEt} US-Zeit = ${etToLocal(startEt)} Uhr bei dir` : weg === '10min' ? '' : '\nKauf gültig sofort ab Börseneröffnung') + offen
       + (doppelt ? `\n\n⚠️ Für ${k.ticker} gibt es schon eine Order. Ist sie in TWS nicht gelöscht, kaufst du doppelt.` : '')
       + '\n\nKauf wird in TWS angelegt, aber NICHT übermittelt.')) return;
+    if (gz()) return showToast(gz(), 'error');
     const id = odSichern();
     if (!id) return;
     const j = await (await fetch(BRIDGE + '/order', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2420,7 +2435,10 @@ async function sendOrderFenster() {
         expect_mode: OD.bridge, start_et: startEt || null, stops: split ? split.stops : null }),
       signal: AbortSignal.timeout(20000) })).json();
     if (!j.ok) return showToast('Abgelehnt: ' + j.error, 'error');
-    merkeOrder(id, k.ticker, { weg, ...o, ...(startEt ? { start_et: startEt } : {}), ...(weg === '10min' ? { bar1: (({ h, l, c }) => ({ h, l, c }))(odInp()) } : {}), mode: j.mode, ...(weg === 'standard' ? {} : { ausloeser: document.getElementById('od-ausl').value }) });
+    merkeOrder(id, k.ticker, { weg, ...o, ...(startEt ? { start_et: startEt } : {}), ...(weg === '10min' ? { bar1: (({ h, l, c }) => ({ h, l, c }))(odInp()) } : {}), mode: j.mode, ...(weg === 'standard' ? {} : { ausloeser: document.getElementById('od-ausl').value,
+      peers: document.getElementById('od-peers').checked, qqq_run: document.getElementById('od-run').checked,
+      ext: n4(r.ext), ext_sun: n4(r.ext_sun), atr_abs: n4(r.atrAbs), risk_eur: n4(r.shares * r.rps) }),
+      ...(weg === 'gap' ? { tag: orderTag(), premarket: odNum('od-p'), faktor: r.faktor } : {}) });
     if (odSma() > 0) updateKandidat(id, x => { x.sma50 = odSma(); });
     showToast(`${j.mode}: ${j.text} — in TWS prüfen und übermitteln`, 'success');
     OD.key = null;
@@ -2429,52 +2447,24 @@ async function sendOrderFenster() {
   finally { OD.busy = false; renderOrder(); }
 }
 
-function savePapier() {
-  const k = odKandidat(), r = OD.plan, ausl = document.getElementById('od-ausl').value;
-  if (!k || !r?.ready || !ausl || OD.weg === 'standard') return;
-  const datum = orderTag(), et = etNow(), weg = OD.weg, i = odInp(), n4 = x => x == null ? null : +x.toFixed(4);
-  const p = { id: genId(), datum, weg, erfasst: new Date().toISOString(),
-    nachtraeglich: weg === 'gap' && et.date === datum && et.min >= 570,
-    ausloeser: ausl, peers: document.getElementById('od-peers').checked, qqq_run: document.getElementById('od-run').checked,
-    ext: n4(r.ext), ext_sun: n4(r.ext_sun), atr_abs: n4(r.atrAbs), sma50: i.sma || null, risk_eur: n4(r.risk),
-    trigger: n4(r.trigger), limit: n4(r.limit),
-    checks_ok: r.checks.every(c => c.st === 'pass'), checks: r.checks,
-    ...(weg === 'gap' ? { premarket: i.p } : { bar1: { h: i.h, l: i.l, c: i.c } }),
-    varianten: (weg === 'gap' ? r.varianten : [{ faktor: null, entry: r.trigger, stop: r.stop, rps: r.rps, shares: r.shares }])
-      .map(v => ({ faktor: v.faktor, entry: n4(v.entry), stop: n4(v.stop), shares: v.shares })),
-    ergebnis: null };
-  if ((k.papier || []).some(x => x.datum === datum && x.weg === weg) && !confirm(`Für ${k.ticker} gibt es an diesem Tag schon einen Papiertrade. Ersetzen?`)) return;
-  const kid = k.id || odSichern();
-  if (!kid) return;
-  updateKandidat(kid, x => {
-    x.papier = (x.papier || []).filter(y => !(y.datum === datum && y.weg === weg)).concat(p);
-    if (i.sma > 0) x.sma50 = i.sma;
-  });
-  if (!odEmbedded()) closeModal('modal-order');
-  renderKandidaten();
-  showToast(`${k.ticker}: Papiertrade gemerkt, keine Order gesendet`, 'success');
-}
-
-function renderPapier() {
-  const el = document.getElementById('papier-list');
+// Gap-Open im Live-Test: alle gesendeten Gap-Orders. Gezaehlt wird nur, was gekauft und erfasst wurde.
+function renderGapTest() {
+  const el = document.getElementById('gap-list');
   if (!el) return;
-  const alle = LS.get(KEY_KANDIDATEN).flatMap(k => (k.papier || []).map(p => ({ ...p, ticker: k.ticker, kid: k.id })))
-    .sort((a, b) => b.datum.localeCompare(a.datum) || a.ticker.localeCompare(b.ticker));
+  const alle = LS.get(KEY_KANDIDATEN).flatMap(k => (k.orders || []).filter(o => o.weg === 'gap' && o.mode === 'LIVE').map(o => ({ ...o, ticker: k.ticker })))
+    .sort((a, b) => b.ts.localeCompare(a.ts));
   if (!alle.length) { el.innerHTML = ''; return; }
-  const n = new Set(alle.filter(p => p.weg === 'gap' && !p.nachtraeglich && !p.checks.some(c => c.st === 'fail')).map(p => p.ticker + p.datum)).size;
-  el.innerHTML = `<div class="section-header mt-12"><span class="section-title">Papiertest</span>
-      <span class="text-muted">Gap-Open: ${n} von 10 gültigen Fällen · keine echten Orders</span></div>
-    <div class="card k-wrap"><table class="k-table"><thead><tr><th>Ticker</th><th>Tag</th><th>Weg</th><th>Auslöser</th><th>Einstieg</th><th>Stopp · Stück</th><th>Prüfungen</th><th>Ergebnis</th><th></th></tr></thead><tbody>
-    ${alle.map(p => `<tr>
-      <td data-label="Ticker"><strong class="text-mono">${escHtml(p.ticker)}</strong></td>
-      <td data-label="Tag">${fmtDate(p.datum)}${p.nachtraeglich ? '<span class="k-sub">nachträglich</span>' : ''}</td>
-      <td data-label="Weg">${p.weg === 'gap' ? 'Gap-Open' : '10-Min-Kerze'}</td>
-      <td data-label="Auslöser">${AUSLOESER[p.ausloeser] || '—'}<span class="k-sub">${[p.peers ? 'Peers stark' : '', p.qqq_run ? 'QQQ-Run' : ''].filter(Boolean).join(' · ')}</span></td>
-      <td data-label="Einstieg" class="mono">${fmt(p.varianten[0].entry)}</td>
-      <td data-label="Stopp · Stück" class="mono">${p.varianten.map(v => `${v.faktor ? fmt(v.faktor, v.faktor === 0.5 ? 1 : 2) + ' ATR: ' : ''}${fmt(v.stop)} · ${v.shares}`).join('<br>')}</td>
-      <td data-label="Prüfungen" title="${escAttr(p.checks.map(c => (c.st === 'pass' ? '✓ ' : c.st === 'warn' ? '? ' : '✗ ') + c.txt).join('\n'))}">${p.checks_ok ? '<span class="badge badge-green">alle ok</span>' : p.checks.some(c => c.st === 'fail') ? '<span class="badge badge-red">nicht ok</span>' : '<span class="badge badge-amber">unvollständig</span>'}</td>
-      <td data-label="Ergebnis">${p.ergebnis ? escHtml(String(p.ergebnis)) : 'offen'}</td>
-      <td class="k-act"><button class="btn btn-ghost btn-sm" data-papier-del="${p.id}" data-kid="${p.kid}">Löschen</button></td></tr>`).join('')}
+  el.innerHTML = `<div class="section-header mt-12"><span class="section-title">Gap-Open im Live-Test</span>
+      <span class="text-muted">${alle.filter(o => o.gekauft).length} von 10 Käufen</span></div>
+    <div class="card k-wrap"><table class="k-table"><thead><tr><th>Ticker</th><th>Tag</th><th>Auslöser</th><th>Trigger / Limit</th><th>Stopp</th><th>Stück</th><th>Stand</th></tr></thead><tbody>
+    ${alle.map(o => `<tr>
+      <td data-label="Ticker"><strong class="text-mono">${escHtml(o.ticker)}</strong></td>
+      <td data-label="Tag">${fmtDate(o.tag || o.ts)}</td>
+      <td data-label="Auslöser">${AUSLOESER[o.ausloeser] || '—'}<span class="k-sub">${[o.peers ? 'Peers stark' : '', o.qqq_run ? 'QQQ-Run' : ''].filter(Boolean).join(' · ')}</span></td>
+      <td data-label="Trigger / Limit" class="mono">${fmt(o.trigger)} / ${fmt(o.limit)}</td>
+      <td data-label="Stopp" class="mono">${fmt(o.stop)}<span class="k-sub">${o.faktor === 0.75 ? '¾' : '½'} ATR</span></td>
+      <td data-label="Stück" class="mono">${o.shares}</td>
+      <td data-label="Stand">${o.gekauft ? '<span class="badge badge-green">gekauft</span>' : o.erledigt ? 'nicht gekauft' : '<span class="badge badge-amber">gesendet</span>'}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
 
@@ -2495,12 +2485,10 @@ document.querySelectorAll('[data-start-et]').forEach(b => b.addEventListener('cl
   document.getElementById('c-start-et').value = b.dataset.startEt; updateStartHint(); renderOrder();
 }));
 document.getElementById('btn-od-send').addEventListener('click', sendOrderFenster);
-document.getElementById('btn-od-papier').addEventListener('click', savePapier);
+document.getElementById('od-faktor').addEventListener('click', e => { const f = +e.target.dataset.faktor; if (f) { OD.faktor = f; renderOrder(); } });
 document.addEventListener('click', e => {
   const d = e.target.closest('[data-od-done]');
   if (d) { updateKandidat(d.dataset.kid, k => { const o = (k.orders || []).find(x => x.id === d.dataset.odDone); if (o) o.erledigt = new Date().toISOString(); }); renderOrder(); }
-  const x = e.target.closest('[data-papier-del]');
-  if (x && confirm('Papiertrade löschen?')) { updateKandidat(x.dataset.kid, k => { k.papier = (k.papier || []).filter(p => p.id !== x.dataset.papierDel); }); renderPapier(); }
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -2932,7 +2920,7 @@ function tradeDetail(t) {
     ['ATR %', t.atr_pct ? fmt(t.atr_pct, 2) + ' %' : '—'],
     ['Edges', t.edge_count != null ? t.edge_count + (t.edge_multi > 1 ? ' · 125 %' : '') : '—'],
     ['Modus', t.modus || '—'],
-    ['Entry-Methode', t.entry_methode === '10min' ? '10-Min-Bar' : t.entry_methode === 'tages' ? 'Tages-Bar' : '—'],
+    ['Entry-Methode', t.entry_methode === '10min' ? '10-Min-Bar' : t.entry_methode === 'gap' ? 'Gap-Open' : t.entry_methode === 'tages' ? 'Tages-Bar' : '—'],
     ['Theme', escHtml(t.theme) || '—'],
     ['FOMO', t.fomo ? 'Ja' : 'Nein'],
   ];
