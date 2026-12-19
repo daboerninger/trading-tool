@@ -133,10 +133,8 @@
     .calc-settings[open] .calc-edit-link::after { content: ' ▾'; }
     .calc-settings:not([open]) .calc-edit-link::after { content: ' ▸'; }
     .calc-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-    .calc-order { display: flex; flex-direction: column; gap: 8px; }
     .calc-start-row { display: flex; gap: 8px; }
     .calc-start-row input { flex: 1; }
-    .calc-3s-toggle { display: flex; align-items: center; gap: 8px; font-size: var(--fs-base); cursor: pointer; }
     .calc-3s-box { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card2); }
     .calc-3s-row { display: grid; grid-template-columns: 64px 1fr 70px; gap: 8px; align-items: center; font-family: 'DM Mono', monospace; font-size: var(--fs-base); }
     .calc-3s-row input { width: 100%; text-align: right; }
@@ -295,7 +293,7 @@
     @media (max-width: 1100px) { .topbar-motto { display:none; } }
     .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 
-    @media (max-width: 900px) { .grid-4 { grid-template-columns: 1fr 1fr !important; } .calc-layout { grid-template-columns: 1fr; } .stats-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 900px) { .grid-4 { grid-template-columns: 1fr 1fr !important; } .calc-layout { grid-template-columns: minmax(0, 1fr); } .stats-grid { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 600px) {
       .main-content { padding: 12px; }
       .grid-2, .grid-3 { grid-template-columns: 1fr; }
@@ -580,8 +578,24 @@
       <div id="od-ticks"><div class="fs-sm c-muted">Nur zum Auswerten, sperrt nichts:</div><label class="od-tick"><input type="checkbox" id="od-peers"> Peers stark und im Plus</label>
       <label class="od-tick mt-4"><input type="checkbox" id="od-run"> QQQ in 3 Tagen 3 bis 5 % gelaufen</label></div>
     </div>
+    <div id="od-start" class="mb-12">
+    <label for="c-start-et" class="calc-mini-label">Kauf gültig ab (US-Zeit, optional)</label>
+    <div class="calc-start-row">
+      <input id="c-start-et" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM, z. B. 09:40">
+      <button type="button" class="btn btn-ghost btn-sm" data-start-et="09:40" title="Open + 10 Min">+10′</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-start-et="10:00" title="Open + 30 Min">+30′</button>
+    </div>
+    <div id="c-start-hint" class="text-muted fs-sm">Open 09:30 ET · ohne Startzeit ist der Kauf ab Börseneröffnung aktiv</div>
+    </div>
     <div class="od-out" id="od-out"></div>
-    <label class="od-tick mt-12" id="od-3s-row"><input type="checkbox" id="od-3s"> <span id="od-3s-txt">3-Stopp-Modell</span></label>
+    <label class="od-tick mt-12" id="od-3s-row"><input type="checkbox" id="od-3s"> <span id="od-3s-txt">3-Stopp-Modell (−1R / −0,66R / −0,33R)</span></label>
+    <div class="calc-3s-box" id="c-3s-box" style="display:none">
+      <div class="calc-3s-row text-muted fs-sm"><span>Stufe</span><span>Stopp</span><span>Stück</span></div>
+      <div class="calc-3s-row"><span>−1R</span><span id="c-3s-p0">—</span><input type="number" min="0" step="1" id="c-3s-q0"></div>
+      <div class="calc-3s-row"><span>−0,66R</span><span id="c-3s-p1">—</span><input type="number" min="0" step="1" id="c-3s-q1"></div>
+      <div class="calc-3s-row"><span>−0,33R</span><span id="c-3s-p2">—</span><input type="number" min="0" step="1" id="c-3s-q2"></div>
+      <div class="calc-3s-foot"><span id="c-3s-info">—</span><button type="button" class="btn btn-ghost btn-sm" id="c-3s-reset">Vorschlag</button></div>
+    </div>
     <div class="od-grund" id="od-grund" role="status"></div>
     <div class="fs-sm c-muted mt-12" id="od-status"></div>
     <div class="modal-actions">
@@ -1031,7 +1045,7 @@ const EDGE_SCHWELLE = 4;
 
 let calcState = { edgeCount: 0, edgeStock: 0, edgeMarket: 0, ticker: '', limit: 0, stopp: 0, shares: 0, riskEur: 0,
   entry: 0, lod: 0, riskPerShare: 0, posSize: 0, oneR: 0, fomo: false, depot: 0, riskStufe: 0.5,
-  edgeMulti: 1, multiGrund: '', split: { q: [0, 0, 0], forShares: -1, edited: false } };
+  edgeMulti: 1, multiGrund: '' };
 
 // Gesetzt, solange der Rechner einen BESTEHENDEN Kandidaten bearbeitet (statt einen neuen
 // anzulegen). Der Rechner ist seit 14.8.2026 der einzige Schreibpfad fuer Kandidaten — das
@@ -1118,7 +1132,7 @@ function initCalc() {
               </label>`).join('')}
           </div>
           <div id="edge-recommendation" style="display:none;padding:10px 12px;border-radius:var(--radius-sm);margin-bottom:12px;font-size:var(--fs-md);line-height:1.4"></div>
-          <div class="flex items-center gap-8">
+          <div class="flex items-center gap-8" style="flex-wrap:wrap">
             <span class="text-muted">Edge Count: <strong id="edge-display">0</strong> / 7</span>
             <span class="text-muted" style="font-size:var(--fs-base)">Aktie <strong id="edge-split-stock">0</strong>/4 · Tape <strong id="edge-split-market">0</strong>/3</span>
             <span class="text-muted" style="margin-left:16px">Multiplikator:</span>
@@ -1226,26 +1240,6 @@ function initCalc() {
         <hr class="divider">
         <div class="card-title">Order an TWS</div>
         <div id="calc-od-slot"></div>
-        <div class="calc-order" id="calc-order-box">
-          <label for="c-start-et" class="calc-mini-label">Kauf gültig ab — <strong>US-Zeit (New York, ET)</strong>, leer = sofort ab Open</label>
-          <div class="calc-start-row">
-            <input id="c-start-et" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM, z. B. 09:40">
-            <button type="button" class="btn btn-ghost btn-sm" data-start-et="09:40" title="Open + 10 Min">+10′</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-start-et="10:00" title="Open + 30 Min">+30′</button>
-          </div>
-          <div id="c-start-hint" class="text-muted fs-sm">Open 09:30 ET · ohne Startzeit ist der Kauf ab Börseneröffnung aktiv</div>
-          <!-- 3-Block-Modell (8.12.2026): optional drei angehaengte Stopps mit eigener Stueckzahl -->
-          <label class="calc-3s-toggle"><input type="checkbox" id="c-3s"> 3-Stopp-Modell (−1R / −0,66R / −0,33R)</label>
-          <div class="calc-3s-box" id="c-3s-box" style="display:none">
-            <div class="calc-3s-row text-muted fs-sm"><span>Stufe</span><span>Stopp</span><span>Stück</span></div>
-            <div class="calc-3s-row"><span>−1R</span><span id="c-3s-p0">—</span><input type="number" min="0" step="1" id="c-3s-q0"></div>
-            <div class="calc-3s-row"><span>−0,66R</span><span id="c-3s-p1">—</span><input type="number" min="0" step="1" id="c-3s-q1"></div>
-            <div class="calc-3s-row"><span>−0,33R</span><span id="c-3s-p2">—</span><input type="number" min="0" step="1" id="c-3s-q2"></div>
-            <div class="calc-3s-foot"><span id="c-3s-info">—</span><button type="button" class="btn btn-ghost btn-sm" id="c-3s-reset">Vorschlag</button></div>
-          </div>
-          <button class="btn btn-success w-full" id="btn-tws" disabled>An TWS senden (nicht übermittelt)</button>
-          <div id="tws-status" class="text-muted" style="font-size:var(--fs-sm);text-align:center">Brücke wird geprüft…</div>
-        </div>
         <div class="calc-links" id="calc-trade-row">
           <button class="link-btn" id="btn-trade" title="Ohne Umweg über die Kandidaten als offene Position speichern">Direkt als Position erfassen</button>
           <span class="text-muted">·</span>
@@ -1274,23 +1268,6 @@ function initCalc() {
     syncTrack(setDoc(doc(db, 'users', auth.currentUser.uid, 'settings', 'poscap'), { value: e.target.value }), 'Speichern');
   });
   ['q-trig','q-h','q-l','q-c'].forEach(id => document.getElementById(id).addEventListener('input', applyQuick));
-  document.getElementById('btn-tws').addEventListener('click', sendToTws);
-  const s3 = document.getElementById('c-3s');
-  s3.checked = localStorage.getItem('tt_3stops') === '1';
-  s3.addEventListener('change', () => { localStorage.setItem('tt_3stops', s3.checked ? '1' : '0'); renderStopSplit(); });
-  [0, 1, 2].forEach(i => document.getElementById('c-3s-q' + i).addEventListener('input', () => {
-    calcState.split.q[i] = Math.max(0, Math.floor(+document.getElementById('c-3s-q' + i).value || 0));
-    calcState.split.edited = true;
-    renderStopSplit();
-  }));
-  document.getElementById('c-3s-reset').addEventListener('click', () => { calcState.split.forShares = -1; renderStopSplit(); });
-  document.getElementById('c-start-et').addEventListener('input', updateStartHint);
-  document.querySelectorAll('[data-start-et]').forEach(b => b.addEventListener('click', () => {
-    document.getElementById('c-start-et').value = b.dataset.startEt;
-    updateStartHint();
-  }));
-  checkBridge();
-
   // Depot-Wert bei Änderung speichern
   document.getElementById('c-depot').addEventListener('change', e => {
     if (e.target.value) {
@@ -1300,6 +1277,7 @@ function initCalc() {
   });
   document.getElementById('c-ticker').addEventListener('input', e => {
     calcState.ticker = e.target.value = e.target.value.toUpperCase();
+    if (odEmbedded()) renderOrder();
   });
   document.getElementById('edge-grid').addEventListener('change', e => {
     if (e.target.type !== 'checkbox') return;
@@ -1327,6 +1305,7 @@ function initCalc() {
   applyCalcEditMode();
   updateBewertungSum();
   recalc();
+  embedOrder();
   if (!(parseFloat(document.getElementById('c-depot').value) > 0)) document.getElementById('c-settings').open = true;
 }
 
@@ -1343,7 +1322,8 @@ function setEntryMode(mode, byUser) {
       ['q-trig','q-h','q-l','q-c'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
       calcState.quick = null;
       recalc();
-    }
+      if (odEmbedded()) { ['od-h','od-l','od-c'].forEach(i => { document.getElementById(i).value = ''; }); setOrderWeg('standard'); }
+    } else if (odEmbedded()) setOrderWeg('10min');
   }
 }
 
@@ -1433,7 +1413,13 @@ function exitCalcEditMode() {
 // Schnell-Modus 1. 10-Min-Bar (16.11.2026, Vorwaertstest — keine Regel).
 // Entry = max(Bar-Hoch * 1.0005, Tages-Trigger), LOD = Bar-Tief, Stopp-Puffer 0,25 %.
 // Ohne Hoch/Tief bleibt der Rechner im Tages-Trigger-Modus.
-function applyQuick() {
+function odKerze() {
+  if (!odEmbedded()) return;
+  ['h','l','c'].forEach(x => { document.getElementById('od-' + x).value = document.getElementById('q-' + x).value; });
+  if (OD.weg !== '10min') setOrderWeg('10min'); else renderOrder();
+}
+function applyQuick() { rechneQuick(); if (odQuick()) odKerze(); }
+function rechneQuick() {
   const v = id => parseFloat(document.getElementById(id)?.value) || 0;
   const trig = v('q-trig'), h = v('q-h'), l = v('q-l'), c = v('q-c');
   const st = document.getElementById('q-status');
@@ -1460,28 +1446,6 @@ function applyQuick() {
 }
 
 const BRIDGE = 'http://127.0.0.1:8765';
-async function checkBridge() {
-  const el = document.getElementById('tws-status');
-  if (!el) return;
-  try {
-    const r = await fetch(BRIDGE + '/status', { signal: AbortSignal.timeout(9000) });
-    const j = await r.json();
-    calcState.bridgeMode = j.tws === false ? null : j.mode;
-    const col = j.mode === 'LIVE' ? 'var(--red)' : 'var(--green)';
-    el.innerHTML = j.tws === false
-      ? `<span class="c-amber">Brücke läuft, TWS nicht erreichbar</span>`
-      : `Brücke bereit · <strong style="color:${col};font-size:var(--fs-md);letter-spacing:1px">${j.mode}</strong>`;
-  } catch {
-    calcState.bridgeMode = null;
-    el.textContent = 'Brücke nicht erreichbar (Autostart? ibkr_bridge/start.sh)';
-  }
-  // 4.12.2026: Knopf nur aktiv, wenn TWS erreichbar ist (vorher leuchtete er immer gruen)
-  const tb = document.getElementById('btn-tws');
-  if (tb) { tb.disabled = !calcState.bridgeMode; tb.title = calcState.bridgeMode ? '' : el.textContent; }
-}
-// Status alle 30 s auffrischen, solange der Rechner offen ist (TWS kann zwischen Paper/Live wechseln).
-setInterval(() => { if (document.getElementById('tws-status')?.offsetParent) checkBridge(); }, 30000);
-
 // Startzeit der Kauforder (TWS „Good After Time“) — wird in US-Ostküstenzeit eingegeben,
 // weil Europa und die USA die Uhr an verschiedenen Tagen umstellen: „Open + 10 Min“ ist
 // immer 09:40 ET, aber nicht immer 15:40 MEZ. Rückgabe: 'HH:MM', '' (leer) oder null (ungültig).
@@ -1497,7 +1461,7 @@ function readStartEt() {
 
 // Rechnet eine ET-Uhrzeit von heute in die lokale Zeit (MEZ/MESZ) um.
 function etToLocal(hhmm) {
-  const now = new Date();
+  const now = new Date(Math.floor(Date.now() / 60000) * 60000);   // volle Minute, sonst rundet der Versatz um 1 Min falsch
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York',
     year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(now).map(x => [x.type, x.value]));
@@ -1522,56 +1486,6 @@ function updateStartHint() {
 function calcExt() {
   const c = calcState, basis = c.quick?.trigger_tages ?? c.entry;
   return extCheck(c.entry, parseFloat(document.getElementById('c-sma50')?.value) || 0, basis > 0 && c.atr > 0 ? basis * c.atr / 100 : 0);
-}
-
-async function sendToTws() {
-  const ext = calcExt();
-  const { ticker, entry, limit, stopp, shares, depot, posCap, capped, riskEurEff, riskEur } = calcState;
-  if (!ticker || !(entry > 0) || !(limit > 0) || !(stopp > 0) || !(shares > 0))
-    return showToast('Ticker, Entry, Stopp und Stückzahl nötig', 'error');
-  if (ext.ok === false) return showToast('Kein Versand: ' + ext.txt, 'error');
-  const startEt = readStartEt();
-  if (startEt === null) return showToast('Startzeit: HH:MM zwischen 09:30 und 15:59 US-Zeit (ET)', 'error');
-  if (calcState.quick && calcState.quick.close_pos != null && calcState.quick.close_pos < 0.5
-      && !confirm('Die 1. Bar schließt in der unteren Hälfte — laut Test kein Trade. Trotzdem anlegen?')) return;
-  const split = stopSplitPayload();
-  if (split?.error) return showToast('3-Stopp-Modell: ' + split.error, 'error');
-  // Variante B (10.12.2026): TWS macht aus mehreren angehängten Stopps volle Stückzahl + OCA-Gruppe.
-  // Die Brücke hängt deshalb EINEN Stopp über alles an und teilt nach dem Kauf selbst auf.
-  const stopTxt = split
-    ? `Stopp ${fmt(stopp)} über alle ${shares} Stk.\nNach dem Kauf teilt die Brücke auf und übermittelt selbst: `
-      + split.stops.map(x => `${x.qty}× ${fmt(x.price)}`).join(' / ')
-      + '\n(Läuft TWS oder Brücke dann nicht, bleibt der Stopp über alles stehen.)'
-    : `Stopp ${fmt(stopp)}`;
-  const msg = `${ticker}: KAUF ${shares} Stk. · Trigger ${fmt(entry)} · Limit ${fmt(limit)} · ${stopTxt}`
-    + (capped ? `\nKapitalbegrenzt: Risiko ${fmt(riskEurEff)} € statt ${fmt(riskEur)} €` : '')
-    + (startEt ? `\nKauf gültig ab ${startEt} US-Zeit (ET) = ${etToLocal(startEt)} Uhr bei dir` : '\nKauf gültig sofort ab Börseneröffnung')
-    + (ext.ok == null ? '\n⚠️ ' + ext.txt : '')
-    + '\n\nKauf wird in TWS angelegt, aber NICHT übermittelt.'
-    + (offeneOrders(ticker).length ? `\n\n⚠️ Für ${ticker} wurde schon eine Order gesendet. Ist sie in TWS nicht gelöscht, kaufst du doppelt.` : '');
-  await checkBridge();
-  const mode = calcState.bridgeMode;
-  if (!mode) return showToast('TWS nicht erreichbar — TWS gestartet?', 'error');
-  if (!confirm(`[${mode}]  ` + msg)) return;
-  const btn = document.getElementById('btn-tws');
-  btn.disabled = true;
-  try {
-    const r = await fetch(BRIDGE + '/order', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ticker, shares, trigger: +entry.toFixed(2), limit: +limit.toFixed(2),
-        stop: +stopp.toFixed(2), max_notional: depot > 0 ? depot * posCap / 100 : null, expect_mode: mode,
-        start_et: startEt || null, stops: split ? split.stops : null }),
-      signal: AbortSignal.timeout(20000),
-    });
-    const j = await r.json();
-    if (j.ok) {
-      merkeOrder(calcEditId, ticker, { weg: calcState.quick ? '10min' : 'standard', shares, trigger: +entry.toFixed(2), limit: +limit.toFixed(2), stop: +stopp.toFixed(2), mode: j.mode });
-      showToast(`${j.mode}: ${j.text} — in TWS prüfen und übermitteln`, 'success');
-    }
-    else showToast('Abgelehnt: ' + j.error, 'error');
-  } catch {
-    showToast('Brücke nicht erreichbar — ibkr_bridge/start.sh gestartet?', 'error');
-  } finally { btn.disabled = false; checkBridge(); }
 }
 
 function loadKandidatIntoCalc(k) {
@@ -1636,6 +1550,8 @@ function loadKandidatIntoCalc(k) {
     hint.innerHTML = `Bearbeite <strong>${k.ticker}</strong>`
       + (edges ? '' : ` · ⚠️ Edge-Auswahl war nicht gespeichert — die ersten ${n} Kriterien sind als Näherung angehakt, bitte prüfen`);
   }
+  // 10-Min-Kerze laeuft beim Bearbeiten ueber die Order-Ansicht; die alte Umschaltung nur fuer Alt-Kandidaten
+  if (!calcState.quick) document.getElementById('c-mode-seg').parentElement.style.display = 'none';
   recalc();
   embedOrder();
 }
@@ -1753,7 +1669,6 @@ function recalc() {
   if (mbar) mbar.textContent = shares > 0
     ? `${shares} Stk. · Risiko ${fmt(capped ? riskEurEff : riskEur)} €${riskAtr > 0 ? ' · R/ATR ' + fmt(riskAtr, 2) : ''}${capped ? ' · Kapitalgrenze' : ''}`
     : 'Entry und Stopp eingeben';
-  renderStopSplit();
   if (odEmbedded()) renderOrder();
 }
 
@@ -1766,46 +1681,32 @@ function suggestSplit(n) {
   const b = Math.floor(n / 3), r = n % 3;
   return [b + (r > 0 ? 1 : 0), b + (r > 1 ? 1 : 0), b];
 }
-function stopLevels() {
-  const { stopp, riskPerShare: rps } = calcState;
-  return stopp > 0 && rps > 0 ? [stopp, stopp + rps * 0.34, stopp + rps * 0.67] : null;
-}
-// Liefert die Stopp-Liste fuer die Bruecke, null = Modell aus, oder { error }.
-function stopSplitPayload() {
-  if (!document.getElementById('c-3s')?.checked) return null;
-  const lv = stopLevels(), q = calcState.split?.q || [];
-  if (!lv) return { error: 'Stopp fehlt' };
-  const sum = q.reduce((a, b) => a + b, 0);
-  if (sum !== calcState.shares) return { error: `Stopp-Stückzahlen ergeben ${sum} statt ${calcState.shares}` };
-  if (lv.some((p, i) => q[i] > 0 && p >= calcState.entry)) return { error: 'Ein Stopp liegt nicht unter dem Trigger — Limit-Puffer zu groß' };
-  return { stops: lv.map((p, i) => ({ price: +p.toFixed(2), qty: q[i] })).filter(x => x.qty > 0) };
-}
-function renderStopSplit() {
-  const box = document.getElementById('c-3s-box');
-  if (!box) return;
-  const on = document.getElementById('c-3s').checked;
-  box.style.display = on ? 'flex' : 'none';
-  if (!calcState.split) calcState.split = { q: [0, 0, 0], forShares: -1, edited: false };
-  const sp = calcState.split, n = calcState.shares || 0;
-  if (sp.forShares !== n) { sp.q = suggestSplit(n); sp.forShares = n; sp.edited = false; }
-  const lv = stopLevels();
+const SPLIT = { q: [0, 0, 0], forShares: -1, edited: false };
+// Zeichnet die Aufteilung zum Plan r und liefert sie fuer die Bruecke: null = aus, { stops } oder { error }.
+function stopSplit(r) {
+  const on = document.getElementById('od-3s').checked && OD.weg !== 'gap';
+  document.getElementById('c-3s-box').style.display = on ? 'flex' : 'none';
+  if (!on) return null;
+  const ok = r.ready && r.rps > 0 && r.shares > 0, n = ok ? r.shares : 0;
+  if (ok && SPLIT.forShares !== n) Object.assign(SPLIT, { q: suggestSplit(n), forShares: n, edited: false });
+  const lv = ok ? [0, 0.34, 0.67].map(f => r.stop + r.rps * f) : null;
   [0, 1, 2].forEach(i => {
     document.getElementById('c-3s-p' + i).textContent = lv ? fmt(lv[i]) : '—';
     const inp = document.getElementById('c-3s-q' + i);
-    if (document.activeElement !== inp) inp.value = sp.q[i];
+    if (document.activeElement !== inp) inp.value = lv ? SPLIT.q[i] : '';
   });
   const info = document.getElementById('c-3s-info');
-  const sum = sp.q.reduce((a, b) => a + b, 0);
-  if (!lv || !n) { info.textContent = 'Entry und Stopp eingeben'; info.style.color = ''; return; }
-  if (sum !== n) { info.textContent = `Summe ${sum} statt ${n} Stück`; info.style.color = 'var(--red)'; return; }
-  if (lv.some((p, i) => sp.q[i] > 0 && p >= calcState.entry)) {
-    info.textContent = 'Stopp über dem Trigger — Limit-Puffer zu groß'; info.style.color = 'var(--red)'; return;
-  }
-  // Verlust, wenn alle Bloecke ausgeloest werden — in R und Euro
-  const rAll = (sp.q[0] * 1 + sp.q[1] * 0.66 + sp.q[2] * 0.33) / n;
   info.style.color = '';
-  info.textContent = `${sp.edited ? 'eigene Aufteilung' : 'Vorschlag'} · alle ausgelöst: −${fmt(rAll, 2)}R = ${fmt(rAll * n * calcState.riskPerShare)} €`
+  if (!lv) { info.textContent = 'Sobald die Order steht'; return null; }
+  const sum = SPLIT.q.reduce((a, b) => a + b, 0);
+  const error = sum !== n ? `Stopp-Stückzahlen ergeben ${sum} statt ${n}`
+    : lv.some((p, i) => SPLIT.q[i] > 0 && +p.toFixed(2) >= +r.trigger.toFixed(2)) ? 'Ein Stopp liegt nicht unter dem Trigger' : '';
+  if (error) { info.textContent = error; info.style.color = 'var(--red)'; return { error }; }
+  // Verlust, wenn alle Bloecke ausgeloest werden — in R und Euro
+  const rAll = (SPLIT.q[0] + SPLIT.q[1] * 0.66 + SPLIT.q[2] * 0.33) / n;
+  info.textContent = `${SPLIT.edited ? 'eigene Aufteilung' : 'Vorschlag'} · alle ausgelöst: −${fmt(rAll, 2)}R = ${fmt(rAll * n * r.rps)} €`
     + (n < 3 ? ' · unter 3 Stück nicht voll aufteilbar' : '');
+  return { stops: lv.map((p, i) => ({ price: +p.toFixed(2), qty: SPLIT.q[i] })).filter(x => x.qty > 0) };
 }
 
 // Ø Dollar-Volumen 20d in Mio. $ (seit 14.11.2026). Leer = null, nicht 0 —
@@ -1912,7 +1813,8 @@ function savePass() {
   });
 }
 
-function saveKandidat() {
+function saveKandidat(bleiben) {
+  bleiben = bleiben === true;   // der Knopf uebergibt das Klick-Ereignis
   const { ticker, limit, stopp, shares, riskEur, riskStufe, oneR, edgeCount, atr, riskPct, riskAtr, multiGrund } = calcState;
   if (!ticker)      return showToast('Ticker fehlt', 'error');
   if (!(limit > 0)) return showToast('Entry/Limit fehlt', 'error');
@@ -1983,6 +1885,12 @@ function saveKandidat() {
     LS.set(KEY_KANDIDATEN, all);
     saveToFirestore('kandidaten', k);
     showToast(`${ticker} zu Kandidaten hinzugefügt`, 'info');
+    if (bleiben) {   // aus der Order-Ansicht: weiter mit dem angelegten Kandidaten
+      calcEditId = OD.id = k.id; OD.key = k.id + orderTag();
+      applyCalcEditMode();
+      document.getElementById('calc-edit-hint').innerHTML = `Bearbeite <strong>${escHtml(ticker)}</strong>`;
+      return k.id;
+    }
   }
 
   // Tab wechseln & Liste sofort aktualisieren
@@ -2125,6 +2033,7 @@ function renderKandidaten() {
           id: genId(), ticker: k.ticker,
           kaufdatum: kaufdatum || new Date().toISOString().split('T')[0],
           entry: kaufkurs, aktien: k.aktien,
+          entry_methode: lo?.weg === '10min' ? '10min' : k.entry_methode || 'tages', bar1: lo?.bar1 || k.bar1 || null,
           stopp_hard: k.stopp_hard,
           stopp_066r: +(k.stopp_hard + rps * 0.34).toFixed(4),
           stopp_033r: +(k.stopp_hard + rps * 0.67).toFixed(4),
@@ -2327,7 +2236,7 @@ function orderPlan(k, weg, inp, env) {
   } else {
     const P = inp.p;
     if (!(P > 0)) return { ...r, msg: 'Premarket-Kurs eintragen.' };
-    if (!atrAbs)  return { ...r, msg: 'Beim Kandidaten fehlt ATR% — bitte über „Bearbeiten“ nachtragen.', err: true };
+    if (!atrAbs)  return { ...r, msg: odEmbedded() ? 'Oben ATR% eintragen.' : 'Beim Kandidaten fehlt ATR% — bitte über „Bearbeiten“ nachtragen.', err: true };
     ref = P;
     r.trigger = P * 0.995; r.limit = P * 1.005;
     r.varianten = [0.5, 0.75].map(f => {
@@ -2355,10 +2264,19 @@ const odInp = () => ({ h: odNum('od-h'), l: odNum('od-l'), c: odNum('od-c'), p: 
 // Beim Bearbeiten zaehlt der aktuelle Stand im Rechner, auch wenn er noch nicht gespeichert ist.
 function odKandidat() {
   const k = LS.get(KEY_KANDIDATEN).find(x => x.id === OD.id);
-  if (!k || !odEmbedded()) return k;
+  if (!odEmbedded()) return k;
   const c = calcState;
-  return { ...k, ticker: c.ticker || k.ticker, entry_trigger: c.entry, trigger_tages: c.quick ? (c.quick.trigger_tages ?? k.trigger_tages) : c.entry,
-    entry: c.limit, stopp_hard: c.stopp, aktien: c.shares, risk_pct: c.riskStufe, edge_multi: c.edgeMulti, atr_pct: c.atr };
+  return { ...(k || { id: null, status: 'kandidat' }), ticker: c.ticker || k?.ticker || '', entry_trigger: c.entry,
+    trigger_tages: c.quick ? (c.quick.trigger_tages ?? k?.trigger_tages ?? c.entry) : c.entry,
+    entry: c.limit, stopp_hard: c.stopp, aktien: c.shares, risk_pct: c.riskStufe, edge_multi: c.edgeMulti, atr_pct: c.atr, kapitalbegrenzt: c.capped };
+}
+// Rechner im alten Modus „1. 10-Min-Bar“: die Kerze steht dann oben, nicht in der Order-Ansicht
+const odQuick = () => odEmbedded() && document.getElementById('quick-card')?.style.display !== 'none';
+// Order und Papiertrade haengen am Kandidaten. Neuer Titel: vorhandenen Kandidaten nehmen, sonst anlegen.
+function odSichern() {
+  if (OD.id) return OD.id;
+  const da = LS.get(KEY_KANDIDATEN).filter(x => x.ticker === calcState.ticker && x.status === 'kandidat').pop();
+  return da ? da.id : saveKandidat(true);
 }
 // Order-Ansicht zwischen Fenster und Rechner verschieben (ein Bauteil, eine Rechnung)
 function odHome() {
@@ -2369,22 +2287,11 @@ function odHome() {
 }
 async function embedOrder() {
   const slot = document.getElementById('calc-od-slot'), id = calcEditId;
-  if (!id || !slot || odEmbedded()) return;
+  if (!slot || odEmbedded()) return;
   slot.appendChild(document.getElementById('od-body'));
-  document.getElementById('calc-order-box').style.display = 'none';
   document.getElementById('btn-od-cancel').style.display = 'none';
   document.getElementById('od-sma-field').style.display = 'none';
-  // 10-Min-Kerze laeuft hier ueber die Order-Ansicht; die alte Umschaltung nur fuer Alt-Kandidaten
-  if (!calcState.quick) document.getElementById('c-mode-seg').parentElement.style.display = 'none';
   await odStart(id);
-}
-
-// Block-Stopps wie im Rechner (Stopp, +0,34R, +0,67R), Stueck per suggestSplit
-function odSplit(r) {
-  if (!document.getElementById('od-3s').checked || !(r.shares > 0)) return null;
-  const q = suggestSplit(r.shares);
-  const stops = [0, 0.34, 0.67].map((f, i) => ({ price: +(r.stop + r.rps * f).toFixed(2), qty: q[i] })).filter(x => x.qty > 0);
-  return stops.some(x => x.price >= +r.trigger.toFixed(2)) ? { error: 'Ein Stopp liegt nicht unter dem Trigger' } : { stops };
 }
 
 async function odBridge() {
@@ -2410,12 +2317,13 @@ async function openOrder(id) {
 }
 
 async function odStart(id) {
-  const key = id + orderTag(), gleich = OD.key === key;   // versehentlich geschlossen: Eingaben bleiben
+  const key = id ? id + orderTag() : null, gleich = !!id && OD.key === key;   // versehentlich geschlossen: Eingaben bleiben
   Object.assign(OD, { id, key, bridge: null, waiting: [], bridgeTxt: 'Brücke wird geprüft…' });
-  if (!gleich) ['od-h','od-l','od-c','od-p','od-ausl'].forEach(i => { document.getElementById(i).value = ''; });
+  if (!gleich) { ['od-h','od-l','od-c','od-p','od-ausl','c-start-et'].forEach(i => { document.getElementById(i).value = ''; }); SPLIT.forShares = -1; updateStartHint(); }
   if (!gleich) document.getElementById('od-peers').checked = document.getElementById('od-run').checked = false;
   document.getElementById('od-3s').checked = localStorage.getItem('tt_3stops') === '1';
-  setOrderWeg(gleich ? OD.weg : 'standard');
+  setOrderWeg(gleich ? OD.weg : odQuick() ? '10min' : 'standard');
+  if (odQuick()) odKerze();
   await odBridge();
   if (OD.id === id) renderOrder();
 }
@@ -2425,7 +2333,7 @@ function setOrderWeg(weg) {
   document.querySelectorAll('#od-seg button').forEach(b => b.classList.toggle('on', b.dataset.weg === weg));
   document.querySelectorAll('#od-seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.weg === weg));
   const show = (id, on) => { document.getElementById(id).style.display = on ? '' : 'none'; };
-  show('od-in-10min', weg === '10min'); show('od-in-gap', weg === 'gap'); show('od-ausl-field', weg !== 'standard'); show('od-ticks', weg !== 'standard');
+  show('od-in-10min', weg === '10min' && !odQuick()); show('od-start', weg === 'standard'); show('od-in-gap', weg === 'gap'); show('od-ausl-field', weg !== 'standard'); show('od-ticks', weg !== 'standard');
   show('od-in-both', weg !== 'standard' || !odEmbedded());
   show('od-3s-row', weg !== 'gap'); show('btn-od-send', weg !== 'gap'); show('btn-od-papier', weg !== 'standard');
   renderOrder();
@@ -2454,32 +2362,37 @@ function renderOrder() {
   const out = document.getElementById('od-out');
   const row = (a, b, cls = '') => `<div class="result-row"><span class="result-label">${a}</span><span class="result-value ${cls}">${b}</span></div>`;
   if (!r.ready) {
-    out.innerHTML = `<div class="${r.err ? 'c-red' : 'c-muted'}">${r.msg || 'Beim Kandidaten fehlen Einstieg oder Stopp.'}</div>`;
+    out.innerHTML = `<div class="${r.err ? 'c-red' : 'c-muted'}">${r.msg || (odEmbedded() ? 'Oben Einstieg und Low of Day eintragen.' : 'Beim Kandidaten fehlen Einstieg oder Stopp.')}</div>`;
   } else {
     const werte = OD.weg === 'gap'
       ? row('Einstieg zur Eröffnung', `um ${fmt(odNum('od-p'))}`)
         + r.varianten.map((v, i) => row(`Stopp ${i ? '¾' : '½'} ATR`, `${fmt(v.stop)} · ${v.shares} Stk. · Risiko ${fmt(v.shares * v.rps)} €`, i ? '' : 'red')).join('')
       : row('Trigger / Limit', `${fmt(r.trigger)} / ${fmt(r.limit)}`) + row('Stopp', fmt(r.stop), 'red')
-        + row('Stück', r.shares, 'big') + row('Risiko', `${fmt(r.shares * r.rps)} €${OD.weg === '10min' ? ` (geplant ${fmt(r.risk)} €)` : ''}`);
+        + row('Stück', r.shares, 'big') + row('Risiko', `${fmt(r.shares * r.rps)} €${OD.weg === '10min' || k.kapitalbegrenzt ? ` (geplant ${fmt(r.risk)} €)` : ''}`);
     const farbe = { pass: 'var(--green)', warn: 'var(--amber)', fail: 'var(--red)' };
     out.innerHTML = werte + `<div class="od-checks">${r.checks.map(c =>
       `<div class="check-item"><div class="check-dot ${c.st}"></div><span style="color:${farbe[c.st]}">${c.txt}</span></div>`).join('')}</div>`;
   }
 
-  const sp = OD.weg !== 'gap' && r.ready ? odSplit(r) : null;
-  document.getElementById('od-3s-txt').textContent = '3-Stopp-Modell' + (sp?.stops ? ': ' + sp.stops.map(x => `${x.qty}× ${fmt(x.price)}`).join(' / ') : '');
+  const sp = stopSplit(r);
   const ausl = document.getElementById('od-ausl').value;
   const rot = r.ready ? r.checks.filter(c => c.st === 'fail').length : 0;
   const fehlt = r.ready && OD.weg !== 'standard' && !ausl;
   const grund = rot ? (OD.weg === 'gap' ? 'Prüfung nicht bestanden: kein gültiger Testfall.' : 'Kein Kauf: Prüfung nicht bestanden, Versand gesperrt.')
+    : r.ready && odEmbedded() && !k.ticker ? 'Oben noch den Ticker eintragen.'
+    : r.ready && odEmbedded() && !(k.entry > 0 && k.stopp_hard > 0) ? 'Oben noch Einstieg und Low of Day eintragen.'
+    : r.ready && odEmbedded() && calcState.edgeMulti > 1 && !calcState.multiGrund ? '125 % braucht oben eine Begründung.'
+    : OD.weg === 'standard' && odQuick() ? 'Oben ist die 10-Min-Bar gewählt: bitte den Weg „10-Min-Kerze“ nehmen.'
+    : OD.weg === 'standard' && readStartEt() === null ? 'Startzeit: HH:MM zwischen 09:30 und 15:59 US-Zeit.'
     : fehlt ? 'Noch den Auslöser wählen.' : sp?.error || '';
   const gEl = document.getElementById('od-grund');
   if (gEl.textContent !== grund) gEl.textContent = grund;
   gEl.classList.toggle('fail', rot > 0);
   OD.plan = r; OD.split = sp; OD.grund = grund;
-  document.getElementById('btn-od-papier').disabled = !r.ready || !ausl;
+  document.getElementById('btn-od-papier').disabled = !r.ready || !ausl || (odEmbedded() && !(k.ticker && k.entry > 0 && k.stopp_hard > 0));
   document.getElementById('btn-od-send').disabled = !r.ready || !!grund || !OD.bridge || OD.busy;
-  document.getElementById('od-status').textContent = OD.weg === 'gap' ? '' : OD.bridgeTxt;
+  document.getElementById('od-status').innerHTML = OD.weg === 'gap' ? '' : OD.bridge
+    ? `Brücke bereit · <strong style="color:${OD.bridge === 'LIVE' ? 'var(--red)' : 'var(--green)'}">${escHtml(OD.bridge)}</strong>` : escHtml(OD.bridgeTxt);
 }
 
 async function sendOrderFenster() {
@@ -2487,23 +2400,27 @@ async function sendOrderFenster() {
   if (!k || OD.busy || OD.weg === 'gap' || !r?.ready || OD.grund) return;
   OD.busy = true; renderOrder();
   try {
-    const { weg, id } = OD, split = OD.split, env = odEnv(), zeigte = OD.bridge;
+    const { weg } = OD, startEt = OD.weg === 'standard' ? readStartEt() : '', split = OD.split, env = odEnv(), zeigte = OD.bridge;
     await odBridge();
     if (!OD.bridge) return showToast('TWS nicht erreichbar — TWS gestartet?', 'error');
     if (OD.bridge !== zeigte) return showToast(`Verbunden ist jetzt ${OD.bridge} statt ${zeigte} — bitte neu prüfen`, 'error');
     const doppelt = offeneOrders(k.ticker).length || OD.waiting.some(w => w.startsWith(k.ticker + ' '));
     const offen = r.checks.filter(c => c.st === 'warn').map(c => '\n⚠️ ' + c.txt).join('');
     const o = { shares: r.shares, trigger: +r.trigger.toFixed(2), limit: +r.limit.toFixed(2), stop: +r.stop.toFixed(2) };
+    if (startEt === null) return;
     if (!confirm(`[${OD.bridge}]  ${k.ticker}: KAUF ${o.shares} Stk. · Trigger ${fmt(o.trigger)} · Limit ${fmt(o.limit)} · Stopp ${fmt(o.stop)}`
-      + (split ? `\nNach dem Kauf teilt die Brücke auf: ${split.stops.map(x => `${x.qty}× ${fmt(x.price)}`).join(' / ')}` : '') + offen
+      + (split ? `\nNach dem Kauf teilt die Brücke auf: ${split.stops.map(x => `${x.qty}× ${fmt(x.price)}`).join(' / ')}` : '')
+      + (startEt ? `\nKauf gültig ab ${startEt} US-Zeit = ${etToLocal(startEt)} Uhr bei dir` : weg === 'standard' ? '\nKauf gültig sofort ab Börseneröffnung' : '') + offen
       + (doppelt ? `\n\n⚠️ Für ${k.ticker} gibt es schon eine Order. Ist sie in TWS nicht gelöscht, kaufst du doppelt.` : '')
       + '\n\nKauf wird in TWS angelegt, aber NICHT übermittelt.')) return;
+    const id = odSichern();
+    if (!id) return;
     const j = await (await fetch(BRIDGE + '/order', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ticker: k.ticker, ...o, max_notional: env.depot > 0 ? env.depot * env.posCap / 100 : null,
-        expect_mode: OD.bridge, start_et: null, stops: split ? split.stops : null }),
+        expect_mode: OD.bridge, start_et: startEt || null, stops: split ? split.stops : null }),
       signal: AbortSignal.timeout(20000) })).json();
     if (!j.ok) return showToast('Abgelehnt: ' + j.error, 'error');
-    merkeOrder(id, k.ticker, { weg, ...o, mode: j.mode, ...(weg === 'standard' ? {} : { ausloeser: document.getElementById('od-ausl').value }) });
+    merkeOrder(id, k.ticker, { weg, ...o, ...(startEt ? { start_et: startEt } : {}), ...(weg === '10min' ? { bar1: (({ h, l, c }) => ({ h, l, c }))(odInp()) } : {}), mode: j.mode, ...(weg === 'standard' ? {} : { ausloeser: document.getElementById('od-ausl').value }) });
     if (odSma() > 0) updateKandidat(id, x => { x.sma50 = odSma(); });
     showToast(`${j.mode}: ${j.text} — in TWS prüfen und übermitteln`, 'success');
     OD.key = null;
@@ -2527,7 +2444,9 @@ function savePapier() {
       .map(v => ({ faktor: v.faktor, entry: n4(v.entry), stop: n4(v.stop), shares: v.shares })),
     ergebnis: null };
   if ((k.papier || []).some(x => x.datum === datum && x.weg === weg) && !confirm(`Für ${k.ticker} gibt es an diesem Tag schon einen Papiertrade. Ersetzen?`)) return;
-  updateKandidat(k.id, x => {
+  const kid = k.id || odSichern();
+  if (!kid) return;
+  updateKandidat(kid, x => {
     x.papier = (x.papier || []).filter(y => !(y.datum === datum && y.weg === weg)).concat(p);
     if (i.sma > 0) x.sma50 = i.sma;
   });
@@ -2565,7 +2484,16 @@ document.getElementById('od-seg').addEventListener('click', e => { const b = e.t
   // Cursor gleich ins erste leere Feld des Wegs
   ({ '10min': ['od-h', 'od-l', 'od-c'], gap: ['od-p'] }[OD.weg] || []).map(i => document.getElementById(i)).find(x => !x.value)?.focus(); });
 ['od-h','od-l','od-c','od-p','od-sma'].forEach(i => document.getElementById(i).addEventListener('input', renderOrder));
-['od-ausl','od-3s'].forEach(i => document.getElementById(i).addEventListener('change', renderOrder));
+document.getElementById('od-ausl').addEventListener('change', renderOrder);
+document.getElementById('od-3s').addEventListener('change', e => { localStorage.setItem('tt_3stops', e.target.checked ? '1' : '0'); renderOrder(); });
+[0, 1, 2].forEach(i => document.getElementById('c-3s-q' + i).addEventListener('input', e => {
+  SPLIT.q[i] = Math.max(0, Math.floor(+e.target.value || 0)); SPLIT.edited = true; renderOrder();
+}));
+document.getElementById('c-3s-reset').addEventListener('click', () => { SPLIT.forShares = -1; renderOrder(); });
+document.getElementById('c-start-et').addEventListener('input', () => { updateStartHint(); renderOrder(); });
+document.querySelectorAll('[data-start-et]').forEach(b => b.addEventListener('click', () => {
+  document.getElementById('c-start-et').value = b.dataset.startEt; updateStartHint(); renderOrder();
+}));
 document.getElementById('btn-od-send').addEventListener('click', sendOrderFenster);
 document.getElementById('btn-od-papier').addEventListener('click', savePapier);
 document.addEventListener('click', e => {
