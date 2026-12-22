@@ -416,7 +416,7 @@
     .th-kpis .stat-value { white-space:nowrap; }
     .th-grid { display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px; }
     .th-ctl { display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:12px; }
-    .th-ctl select { width:auto; }
+    .th-ctl select { width:auto; } .th-ctl [hidden] { display:none; }
     .th-fig { position:relative;height:min(58vh,500px);min-height:320px; }
     .th-fig svg { position:absolute;inset:0;width:100%;height:100%; }
     .th-fig text { font:12px 'DM Sans',sans-serif;fill:var(--text);paint-order:stroke;stroke:var(--card);stroke-width:4px; }
@@ -441,7 +441,13 @@
     .th-tbl tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
     .th-tbl .muted,.th-small { color:var(--text-muted);font-size:var(--fs-sm);display:block; }
     .th-pos { color:var(--green); } .th-neg { color:var(--red); }
-    .th-dir { display:inline-block;width:16px;font-size:11px; } .th-dir.kurz { opacity:.4; }
+    .th-map { width:100%;border-collapse:separate;border-spacing:2px;font-size:var(--fs-sm);table-layout:fixed; }
+    .th-map th { font-weight:400;color:var(--text-muted);padding:4px 0;text-align:center; }
+    .th-map td { height:24px;padding:0;text-align:center;font-family:'DM Mono',monospace;border-radius:3px;color:var(--text); }
+    .th-map th:first-child, .th-map td:first-child { width:34%;text-align:left;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px; }
+    .th-map tbody tr { cursor:pointer; } .th-map tbody tr:hover td:first-child { color:var(--accent); }
+    .th-map tr.sel td:first-child { color:var(--amber);font-weight:700; } .th-map tr.th-miss td { opacity:.35; }
+    @media (max-width:600px) { .th-map .alt { display:none; } .th-map th:first-child, .th-map td:first-child { width:46%; } }
     .th-det { display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:16px; }
     .th-news { border-left:3px solid var(--amber);padding:6px 0 6px 12px;margin:12px 0;font-size:var(--fs-md); }
     .th-news a { color:var(--accent); }
@@ -3633,7 +3639,7 @@ function renderHyperWindows(trades) {
 // Liest themes/latest + themes/status + theme_signals; pflegt settings/themes_config + settings/themes_news.
 // Messobjekte, keine Kandidaten.
 // ═══════════════════════════════════════════════════════════════════════════════
-const TH = { pick: new Set(), P: null, lv: 'sub', x: 'q', y: 'm', t: 0, sel: null, status: null, signals: [], cfg: null, news: null };
+const TH = { pick: new Set(), P: null, lv: 'sub', view: 'dia', x: 'm', y: 'w', t: 0, sel: null, status: null, signals: [], cfg: null, news: null };
 const thEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const thFmt = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',');
 const thD = d => { const [y, m, t] = String(d).split('-'); return `${+t}.${+m}.${y}`; };
@@ -3647,7 +3653,7 @@ async function initThemes() {
   thRunListen(); thClsListen(); thLiveListen();
   const el = document.getElementById('tab-themes');
   el.innerHTML = '<div class="empty-state">Lade Themes…</div>';
-  try { const r = JSON.parse(localStorage.getItem('tt_themes_view') || '{}'); Object.assign(TH, { lv: r.lv || TH.lv, x: r.x || TH.x, y: r.y || TH.y }); } catch (e) {}
+  try { const r = JSON.parse(localStorage.getItem('tt_themes_view') || '{}'); Object.assign(TH, { lv: r.lv || TH.lv }); if (r.v === 2) Object.assign(TH, { view: r.view || TH.view, x: r.x || TH.x, y: r.y || TH.y }); } catch (e) {}
   try {
     const snap = await thLoad();
     if (!snap.exists()) { el.innerHTML = '<div class="empty-state">Noch keine Daten. Im Terminal <code>Trading_Tool/themes/run.sh</code> ausführen.</div>'; return; }
@@ -3767,10 +3773,12 @@ function renderThemesPayload(P) {
       <div class="card">
         <div class="th-ctl">
           <span class="th-seg"><button data-lv="sub">Sub-Themes</button><button data-lv="theme">Themes</button></span>
+          <span class="seg" id="th-view"><button data-v="dia">Diagramm</button><button data-v="karte">Wochenkarte</button></span>
           <label class="th-small hstack">x <select id="th-ax">${Object.entries(TH_AX).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
           <label class="th-small hstack">y <select id="th-ay">${Object.entries(TH_AX).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
         </div>
         <div class="th-fig"><svg id="th-sc" role="img" aria-label="Streudiagramm der Körbe"></svg></div>
+        <table class="th-map" id="th-map" hidden></table>
         <div class="th-time"><label for="th-tm">Tag</label>
           <span class="th-step"><button class="btn btn-ghost btn-sm" data-step="-5" title="5 Handelstage zurück (Umschalt + ←)" aria-label="Eine Woche zurück">«</button><button class="btn btn-ghost btn-sm" data-step="-1" title="1 Handelstag zurück (←)" aria-label="Einen Tag zurück">‹</button></span>
           <input id="th-tm" type="range" min="0" max="${P.dates.length - 1}" step="1" value="${TH.t}">
@@ -3790,13 +3798,15 @@ function renderThemesPayload(P) {
 
   const ex = Object.entries(P.excluded || {}).map(([k, v]) => `${k} (${v})`).join(' · ');
   const nae = (P.naeherung || []).length ? ` Schlusskurs aus Stundenkerzen genähert: ${P.naeherung.join(', ')}.` : '';
-  document.getElementById('th-foot').innerHTML = `<p>Läuft ein Korb, während sein Theme-ETF flach ist, steckt das Momentum in den Pure Plays (so lief PQC vor der NSA-Meldung). Lesart „Korb minus Theme“ nach 1M relativ zum QQQ; „führt“ bzw. „hinter“ ab 10 pp Abstand.</p><p class="mt-8">Quelle: Yahoo-Tagesbars, selbst gerechnet, nur abgeschlossene Handelstage. 1W/1M/3M = 5/21/63 Handelstage. Wochen = Median-1W > QQQ in 4 nicht überlappenden Wochen. Pfeil und Punktfarbe: grün = wird besser gegen den QQQ, rot = schlechter; gedreht wird erst nach 2 Tagen mit mindestens der halben typischen Wochenbewegung des Korbs. Kräftiger Pfeil = mindestens 3 der letzten 4 Wochen in diese Richtung, blass = noch kurz. Beschreibt den Verlauf, keine Prognose. Punktgröße = Titelzahl, Deckkraft = Anteil über 50 SMA. Ausgeschlossen: ${thEsc(ex) || 'keine'}. Nicht geladen: ${(P.errors || []).length ? thEsc(P.errors.map(e => e.split(':')[0]).join(', ')) : 'keine'}.${thEsc(nae)} Gerechnet ${thEsc(P.erzeugt)}. Automatischer Lauf Mo–Fr 22:30 nach US-Schluss (schläft der Mac, beim Aufwachen) und bei jeder Anmeldung.</p>`;
-  const save = () => { try { localStorage.setItem('tt_themes_view', JSON.stringify({ lv: TH.lv, x: TH.x, y: TH.y })); } catch (e) {} };
+  document.getElementById('th-foot').innerHTML = `<p>Läuft ein Korb, während sein Theme-ETF flach ist, steckt das Momentum in den Pure Plays (so lief PQC vor der NSA-Meldung). Lesart „Korb minus Theme“ nach 1M relativ zum QQQ; „führt“ bzw. „hinter“ ab 10 pp Abstand.</p><p class="mt-8">Quelle: Yahoo-Tagesbars, selbst gerechnet, nur abgeschlossene Handelstage. 1W/1M/3M = 5/21/63 Handelstage. Wochen = Median-1W > QQQ in 4 nicht überlappenden Wochen. Punktfarbe = letzte Woche: grün vor, rot hinter dem QQQ. Wochenkarte: 1W rel. QQQ in nicht überlappenden Wochen, kräftiger = deutlicher (ab 12 pp volle Farbe). Beides beschreibt den Verlauf, keine Prognose. Punktgröße = Titelzahl, Deckkraft = Anteil über 50 SMA. Ausgeschlossen: ${thEsc(ex) || 'keine'}. Nicht geladen: ${(P.errors || []).length ? thEsc(P.errors.map(e => e.split(':')[0]).join(', ')) : 'keine'}.${thEsc(nae)} Gerechnet ${thEsc(P.erzeugt)}. Automatischer Lauf Mo–Fr 22:30 nach US-Schluss (schläft der Mac, beim Aufwachen) und bei jeder Anmeldung.</p>`;
+  const save = () => { try { localStorage.setItem('tt_themes_view', JSON.stringify({ v: 2, lv: TH.lv, view: TH.view, x: TH.x, y: TH.y })); } catch (e) {} };
   const ax = document.getElementById('th-ax'), ay = document.getElementById('th-ay');
   ax.value = TH.x; ay.value = TH.y;
   ax.onchange = () => { TH.x = ax.value; save(); thRender(); };
   ay.onchange = () => { TH.y = ay.value; save(); thRender(); };
   document.querySelectorAll('.th-seg button').forEach(b => b.onclick = () => { TH.lv = b.dataset.lv; TH.sel = null; save(); thRender(); });
+  document.querySelectorAll('#th-view button').forEach(b => b.onclick = () => { TH.view = b.dataset.v; save(); thRender(); });
+  document.getElementById('th-map').onclick = e => { const k = e.target.closest('tr[data-k]')?.dataset.k; if (k) pick(k); };
   document.getElementById('th-tm').oninput = e => { TH.t = +e.target.value; thRender(); };
   document.querySelectorAll('.th-step button').forEach(b => b.onclick = () => thStep(b.dataset.step));
   const pick = k => { TH.sel = TH.sel === k ? null : k; thRender(); };
@@ -3869,28 +3879,6 @@ function thRunPaint() {
 
 const thKey = g => g.sub || g.theme;
 const thVis = () => TH.P.groups.filter(g => !g.zuwenig && (TH.lv === 'sub' ? g.sub : !g.sub));
-// Richtung je Korb (22.12.2026): wird er gegen den QQQ besser oder schlechter, und hält das an?
-// Richtung: Vorzeichen von 1W rel. QQQ; dreht erst, wenn der Ausschlag 2 Tage in Folge mindestens die halbe
-// typische Wochenbewegung des Korbs (Median |1W|) erreicht. Hält an: ≥ 3 der letzten 4 Wochen in dieser Richtung.
-function thDir(g, t) {
-  if (!g._dir) {
-    const w = TH.P.dates.map(d => g.hist.find(h => h.d === d)?.w ?? null);
-    const abs = w.filter(v => v != null).map(Math.abs).sort((a, b) => a - b), n = abs.length;
-    const min = n ? (n % 2 ? abs[(n - 1) / 2] : (abs[n / 2 - 1] + abs[n / 2]) / 2) / 2 : 0;
-    let dir = 0, gegen = 0;
-    g._dir = w.map((v, i) => {
-      if (v == null) return null;
-      const s = Math.abs(v) >= min ? Math.sign(v) : 0;
-      if (s && s !== dir) { if (++gegen >= 2 || !dir) { dir = s; gegen = 0; } } else gegen = 0;
-      if (!dir) return null;
-      const wo = [0, 5, 10, 15].filter(k => i >= k && w[i - k] != null && w[i - k] * dir > 0).length;
-      return { dir, wo, fest: wo >= 3 };
-    });
-  }
-  return g._dir[t] || null;
-}
-const thDirText = r => r ? `Wird ${r.dir > 0 ? 'besser' : 'schlechter'}, ${r.fest ? 'hält an' : 'noch kurz'} (${r.wo} von 4 Wochen ${r.dir > 0 ? 'vor' : 'hinter'} dem QQQ)` : '';
-const thDirMark = r => `<span class="th-dir ${r ? (r.dir > 0 ? 'th-pos' : 'th-neg') + (r.fest ? '' : ' kurz') : ''}" title="${thDirText(r)}" aria-label="${thDirText(r)}" role="img">${r ? (r.dir > 0 ? '▲' : '▼') : ''}</span>`;
 const thAt = (g, t) => g.hist.find(h => h.d === TH.P.dates[t]) || null;
 
 function thRender() {
@@ -3906,7 +3894,28 @@ function thRender() {
     ? (last ? `Die Körbe gibt es erst seit ${thD(seit)}; ältere Tage sind Rückschau mit heutiger Besetzung.`
             : `Rückschau: Die Körbe gibt es seit ${thD(seit)}. Ihre Mitglieder wurden mit heutigem Wissen gewählt, Werte davor sind geschönt.`) : '';
   wn.classList.toggle('alt', !!(seit && d < seit && !last));
-  thDraw(); thRank(); thDetail();
+  const karte = TH.view === 'karte';
+  document.querySelectorAll('#th-view button').forEach(b => b.classList.toggle('on', b.dataset.v === TH.view));
+  document.querySelector('.th-fig').hidden = karte; document.getElementById('th-map').hidden = !karte;
+  document.querySelectorAll('#th-ax,#th-ay').forEach(e => { e.closest('label').hidden = karte; });
+  if (karte) thMap(); else thDraw();
+  thRank(); thDetail();
+}
+
+// Vier Felder (22.12.2026): x = Monat, y = Woche gegen den QQQ. Nur in dieser Einstellung tragen die Felder Namen.
+const thFelder = () => TH.view === 'dia' && TH.x === 'm' && TH.y === 'w';
+// Rangliste und Wochenkarte: in den vier Feldern und in der Karte weiter nach 1M, sonst nach der y-Achse
+const thSortKey = () => TH.view === 'karte' || thFelder() ? 'm' : TH.y;
+
+// Wochenkarte: eine Zeile je Korb, acht nicht überlappende Wochen bis zum gewählten Tag
+function thMap() {
+  const wk = [35, 30, 25, 20, 15, 10, 5, 0].map(k => TH.t - k).filter(i => i >= 0), sk = thSortKey();
+  const alt = n => n < wk.length - 4 ? ' class="alt"' : '';
+  const rows = thVis().map(g => ({ g, h: thAt(g, TH.t) })).filter(r => r.h).sort((a, b) => (b.h[sk] ?? -1e9) - (a.h[sk] ?? -1e9));
+  const cell = (v, n) => { if (v == null) return `<td${alt(n)}>—</td>`;
+    const r = Math.round(v), a = (.12 + .58 * Math.min(1, Math.abs(v) / 12)).toFixed(2);
+    return `<td${alt(n)} style="background:${v >= 0 ? `rgba(52,211,153,${a})` : `rgba(248,113,113,${a})`}" title="${thFmt(v)} pp gegen den QQQ">${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)}</td>`; };
+  document.getElementById('th-map').innerHTML = `<thead><tr><th>Woche bis</th>${wk.map((i, n) => `<th${alt(n)}>${+TH.P.dates[i].slice(8)}.${+TH.P.dates[i].slice(5, 7)}.</th>`).join('')}</tr></thead><tbody>${rows.map(({ g }) => `<tr data-k="${thEsc(thKey(g))}" class="${thKey(g) === TH.sel ? 'sel' : ''}${TH.qTick && !thHasHit(g) ? ' th-miss' : ''}"><td title="${thEsc(thKey(g))}">${thEsc(thKey(g))}</td>${wk.map((i, n) => cell(thAt(g, i)?.w, n)).join('')}</tr>`).join('')}</tbody>`;
 }
 
 function thDraw() {
@@ -3925,26 +3934,43 @@ function thDraw() {
   s += tick(x0, x1).map(v => `<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--border)"/><text class="ax" x="${X(v)}" y="${H - m.b + 16}" text-anchor="middle">${thFmt(v)}</text>`).join('');
   s += tick(y0, y1).map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--border)"/><text class="ax" x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${thFmt(v)}</text>`).join('');
   s += `<line x1="${X(0)}" x2="${X(0)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--text-muted)" stroke-dasharray="3 3"/><line x1="${m.l}" x2="${W - m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--text-muted)" stroke-dasharray="3 3"/><text class="ax" x="${X(0) + 6}" y="${Y(0) - 6}">QQQ</text>`;
-  const lead = [...pts].sort((a, b) => b.h[TH.y] - a.h[TH.y]).slice(0, small ? 3 : 6).map(p => thKey(p.g));
-  if (TH.sel && !lead.includes(TH.sel)) lead.push(TH.sel);
-  if (TH.qTick) pts.filter(p => thHasHit(p.g)).forEach(p => { if (!lead.includes(thKey(p.g))) lead.push(thKey(p.g)); });
+  const felder = thFelder();
+  if (felder) {
+    s += `<rect x="${X(x0)}" y="${Y(y1)}" width="${X(x1) - X(x0)}" height="${Y(0) - Y(y1)}" fill="var(--green-dim)" opacity=".35"/>`;
+    const lab = (x, y, t, end) => `<text x="${x}" y="${y}" font-weight="700" style="fill:var(--text-muted)"${end ? ' text-anchor="end"' : ''}>${t}</text>`;
+    const li = X(0) - X(x0) > 90, un = Y(y0) - Y(0) > 30;
+    s += (li ? lab(X(x0) + 6, m.t + 32, 'Holt auf') : '') + lab(X(x1) - 6, m.t + 14, 'Führt weiter', 1)
+      + (un ? (li ? lab(X(x0) + 6, Y(y0) - 8, 'Fällt zurück') : '') + lab(X(x1) - 6, Y(y0) - 8, 'Lässt nach', 1) : '');
+  }
+  // Beschriftet werden die Körbe weit weg von der Mitte (vier Felder) bzw. die Spitze der y-Achse; die Nr. 1 der Rangliste immer
+  const sk = thSortKey(), top = [...pts].sort((a, b) => (b.h[sk] ?? -1e9) - (a.h[sk] ?? -1e9))[0];
+  const weit = p => felder ? Math.hypot(p.h.m / (p.h.m > 0 ? x1 : -x0), p.h.w / (p.h.w > 0 ? y1 : -y0)) : p.h[TH.y];
+  const lead = [...new Set([top, ...[...pts].sort((a, b) => weit(b) - weit(a))])].slice(0, felder ? 20 : small ? 4 : 6).map(p => thKey(p.g));
+  const nMax = felder ? (small ? 5 : 12) : 99, pflicht = new Set(TH.sel ? [] : [lead[0]]);
+  if (TH.sel) pflicht.add(TH.sel);
+  if (TH.qTick) pts.filter(p => thHasHit(p.g)).forEach(p => pflicht.add(thKey(p.g)));
   const r = g => Math.max(4, Math.min(12, 2 + g.n * .8));
   pts.sort((a, b) => (thKey(a.g) === TH.sel) - (thKey(b.g) === TH.sel));
   s += pts.map(p => {
     const on = thKey(p.g) === TH.sel || (!TH.sel && lead[0] === thKey(p.g));
-    const hit = TH.qTick && thHasHit(p.g), dr = thDir(p.g, TH.t);
+    const hit = TH.qTick && thHasHit(p.g), wv = p.h.w ?? 0;
     const op = (.3 + .7 * (p.h.b50 ?? 0) / 100) * (TH.qTick && !hit ? .3 : 1);
-    return `<circle data-k="${thEsc(thKey(p.g))}" cx="${X(p.h[TH.x])}" cy="${Y(p.h[TH.y])}" r="${r(p.g)}" fill="${dr ? (dr.dir > 0 ? 'var(--green)' : 'var(--red)') : 'var(--accent)'}" fill-opacity="${op}" stroke="${on ? 'var(--amber)' : hit ? 'var(--text)' : 'var(--card)'}" stroke-width="${on || hit ? 2.5 : 1}" style="cursor:pointer"><title>${thEsc(thKey(p.g))}: ${thFmt(p.h[TH.x])} / ${thFmt(p.h[TH.y])} pp${dr ? ' · ' + thDirText(dr) : ''}</title></circle>`;
+    return `<circle data-k="${thEsc(thKey(p.g))}" cx="${X(p.h[TH.x])}" cy="${Y(p.h[TH.y])}" r="${r(p.g)}" fill="${wv > 0 ? 'var(--green)' : wv < 0 ? 'var(--red)' : 'var(--text-muted)'}" fill-opacity="${op}" stroke="${on ? 'var(--amber)' : hit ? 'var(--text)' : 'var(--card)'}" stroke-width="${on || hit ? 2.5 : 1}" style="cursor:pointer"><title>${thEsc(thKey(p.g))}: ${thFmt(p.h[TH.x])} / ${thFmt(p.h[TH.y])} pp · Woche ${thFmt(p.h.w)} pp · über 50 SMA ${p.h.b50 ?? '—'} %</title></circle>`;
   }).join('');
-  const boxes = [];
-  for (const k of lead) {
-    const p = pts.find(q => thKey(q.g) === k); if (!p) continue;
+  // Namen stehen direkt am Punkt (rechts, links, darüber, darunter) oder gar nicht; nur Auswahl, Nr. 1 und Suchtreffer immer
+  const frei = [], boxes = felder ? [{ x: X(x0), y: m.t, w: 130, h: 38 }, { x: X(x1) - 95, y: m.t, w: 95, h: 20 }, { x: X(x0), y: Y(y0) - 22, w: 95, h: 22 }, { x: X(x1) - 85, y: Y(y0) - 22, w: 85, h: 22 }] : [{ x: X(x0), y: m.t, w: 130, h: 18 }];
+  pts.forEach(p => frei.push({ k: thKey(p.g), x: X(p.h[TH.x]) - r(p.g), y: Y(p.h[TH.y]) - r(p.g), w: 2 * r(p.g), h: 2 * r(p.g) }));
+  const stoss = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  let nLab = 0;
+  for (const k of new Set([...pflicht, ...lead])) {
+    const p = pts.find(q => thKey(q.g) === k); if (!p || (nLab >= nMax && !pflicht.has(k))) continue;
     let t = thKey(p.g); if (small && t.length > 18) t = t.slice(0, 17) + '…';
-    const w = t.length * 6.6, x = X(p.h[TH.x]), y = Y(p.h[TH.y]);
-    let bx = x + w + 14 < W - m.r ? x + r(p.g) + 4 : x - r(p.g) - 4 - w, by = y - 7;
-    while (boxes.some(b => !(bx + w < b.x || bx > b.x + b.w || by + 14 < b.y || by > b.y + 14))) by += 15;
-    boxes.push({ x: bx, y: by, w });
-    s += `<text x="${bx}" y="${by + 11}" font-weight="${k === TH.sel ? 700 : 500}">${thEsc(t)}</text>`;
+    const w = t.length * 6.6, x = X(p.h[TH.x]), y = Y(p.h[TH.y]), q = r(p.g) + 4, mitte = Math.max(m.l + 2, Math.min(W - m.r - w - 2, x - w / 2));
+    const ort = [[x + q, y - 7], [x - q - w, y - 7], [mitte, y - q - 14], [mitte, y + q]].map(([bx, by]) => ({ x: bx, y: by, w, h: 14 })).filter(b => b.x >= m.l && b.x + b.w <= W - m.r && b.y >= m.t && b.y + b.h <= H - m.b);
+    const b = ort.find(b => !boxes.some(o => stoss(b, o)) && !frei.some(o => o.k !== k && stoss({ x: b.x - 12, y: b.y, w: b.w + 24, h: b.h }, o))) || (pflicht.has(k) ? ort.find(b => !boxes.some(o => stoss(b, o))) || ort[0] : null);
+    if (!b) continue;
+    boxes.push(b); nLab++;
+    s += `<text x="${b.x}" y="${b.y + 11}" font-weight="${k === TH.sel ? 700 : 500}">${thEsc(t)}</text>`;
   }
   s += `<text class="ax" x="${W - m.r}" y="${H - 3}" text-anchor="end">${TH_AX[TH.x]} (pp) →</text><text class="ax" x="${m.l + 4}" y="${m.t + 12}">↑ ${TH_AX[TH.y]}</text>`;
   sc.innerHTML = s;
@@ -3952,10 +3978,10 @@ function thDraw() {
 
 function thRank() {
   const t = TH.t, last = TH.P.dates.length - 1;
-  const rows = thVis().map(g => ({ g, h: thAt(g, t) })).filter(r => r.h).sort((a, b) => (b.h[TH.y] ?? -1e9) - (a.h[TH.y] ?? -1e9));
-  document.getElementById('th-lt').textContent = `Rangliste nach ${TH_AX[TH.y]}`;
+  const rows = thVis().map(g => ({ g, h: thAt(g, t) })).filter(r => r.h).sort((a, b) => (b.h[thSortKey()] ?? -1e9) - (a.h[thSortKey()] ?? -1e9));
+  document.getElementById('th-lt').textContent = `Rangliste nach ${TH_AX[thSortKey()]}`;
   document.getElementById('th-rk').innerHTML = rows.map(({ g, h }) => `<tr data-k="${thEsc(thKey(g))}" class="${thKey(g) === TH.sel ? 'sel' : ''}${TH.qTick ? (thHasHit(g) ? ' th-hit' : ' th-miss') : ''}">
-    <td><input type="checkbox" class="th-pk-grp" data-k="${thEsc(thKey(g))}" title="Alle ${g.n} Titel dieses Korbs auswählen" aria-label="${thEsc(thKey(g))} auswählen"> ${thDirMark(thDir(g, t))}${thEsc(thKey(g))}${(g.signale || []).length && t === last ? ` <span class="badge badge-amber">${g.signale.map(r => TH_RULE[r] || r).join(', ')}</span>` : ''}${g.spekulativ && t === last ? ' <span class="badge badge-red" title="Gesamt-Median ≥ 15 pp über dem Median der handelbaren Titel">Spekulation</span>' : ''}<span class="muted">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · handelbar ${g.handel?.n ?? '—'}${g.etf && t === last ? ` · gg. ${thEsc(g.etf.s)} 1M ${thFmt(g.vs_etf?.m)}` : ''}</span></td>
+    <td><input type="checkbox" class="th-pk-grp" data-k="${thEsc(thKey(g))}" title="Alle ${g.n} Titel dieses Korbs auswählen" aria-label="${thEsc(thKey(g))} auswählen"> ${thEsc(thKey(g))}${(g.signale || []).length && t === last ? ` <span class="badge badge-amber">${g.signale.map(r => TH_RULE[r] || r).join(', ')}</span>` : ''}${g.spekulativ && t === last ? ' <span class="badge badge-red" title="Gesamt-Median ≥ 15 pp über dem Median der handelbaren Titel">Spekulation</span>' : ''}<span class="muted">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · handelbar ${g.handel?.n ?? '—'}${g.etf && t === last ? ` · gg. ${thEsc(g.etf.s)} 1M ${thFmt(g.vs_etf?.m)}` : ''}</span></td>
     <td class="${thCls(h.w)}">${thFmt(h.w)}</td><td class="${thCls(h.m)}">${thFmt(h.m)}</td><td class="${thCls(h.q)}">${thFmt(h.q)}</td>
     <td>${t === last ? g.weeks + '/4' : '—'}</td><td>${h.b50 ?? '—'} %</td></tr>`).join('');
   thPickSync();
