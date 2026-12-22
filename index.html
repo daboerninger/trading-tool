@@ -441,6 +441,7 @@
     .th-tbl tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
     .th-tbl .muted,.th-small { color:var(--text-muted);font-size:var(--fs-sm);display:block; }
     .th-pos { color:var(--green); } .th-neg { color:var(--red); }
+    .th-dir { display:inline-block;width:16px;font-size:11px; } .th-dir.kurz { opacity:.4; }
     .th-det { display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:16px; }
     .th-news { border-left:3px solid var(--amber);padding:6px 0 6px 12px;margin:12px 0;font-size:var(--fs-md); }
     .th-news a { color:var(--accent); }
@@ -3789,7 +3790,7 @@ function renderThemesPayload(P) {
 
   const ex = Object.entries(P.excluded || {}).map(([k, v]) => `${k} (${v})`).join(' · ');
   const nae = (P.naeherung || []).length ? ` Schlusskurs aus Stundenkerzen genähert: ${P.naeherung.join(', ')}.` : '';
-  document.getElementById('th-foot').innerHTML = `<p>Läuft ein Korb, während sein Theme-ETF flach ist, steckt das Momentum in den Pure Plays (so lief PQC vor der NSA-Meldung). Lesart „Korb minus Theme“ nach 1M relativ zum QQQ; „führt“ bzw. „hinter“ ab 10 pp Abstand.</p><p class="mt-8">Quelle: Yahoo-Tagesbars, selbst gerechnet, nur abgeschlossene Handelstage. 1W/1M/3M = 5/21/63 Handelstage. Wochen = Median-1W > QQQ in 4 nicht überlappenden Wochen. Punktgröße = Titelzahl, Deckkraft = Anteil über 50 SMA. Ausgeschlossen: ${thEsc(ex) || 'keine'}. Nicht geladen: ${(P.errors || []).length ? thEsc(P.errors.map(e => e.split(':')[0]).join(', ')) : 'keine'}.${thEsc(nae)} Gerechnet ${thEsc(P.erzeugt)}. Automatischer Lauf Mo–Fr 22:30 nach US-Schluss (schläft der Mac, beim Aufwachen) und bei jeder Anmeldung.</p>`;
+  document.getElementById('th-foot').innerHTML = `<p>Läuft ein Korb, während sein Theme-ETF flach ist, steckt das Momentum in den Pure Plays (so lief PQC vor der NSA-Meldung). Lesart „Korb minus Theme“ nach 1M relativ zum QQQ; „führt“ bzw. „hinter“ ab 10 pp Abstand.</p><p class="mt-8">Quelle: Yahoo-Tagesbars, selbst gerechnet, nur abgeschlossene Handelstage. 1W/1M/3M = 5/21/63 Handelstage. Wochen = Median-1W > QQQ in 4 nicht überlappenden Wochen. Pfeil und Punktfarbe: grün = wird besser gegen den QQQ, rot = schlechter; gedreht wird erst nach 2 Tagen mit mindestens der halben typischen Wochenbewegung des Korbs. Kräftiger Pfeil = mindestens 3 der letzten 4 Wochen in diese Richtung, blass = noch kurz. Beschreibt den Verlauf, keine Prognose. Punktgröße = Titelzahl, Deckkraft = Anteil über 50 SMA. Ausgeschlossen: ${thEsc(ex) || 'keine'}. Nicht geladen: ${(P.errors || []).length ? thEsc(P.errors.map(e => e.split(':')[0]).join(', ')) : 'keine'}.${thEsc(nae)} Gerechnet ${thEsc(P.erzeugt)}. Automatischer Lauf Mo–Fr 22:30 nach US-Schluss (schläft der Mac, beim Aufwachen) und bei jeder Anmeldung.</p>`;
   const save = () => { try { localStorage.setItem('tt_themes_view', JSON.stringify({ lv: TH.lv, x: TH.x, y: TH.y })); } catch (e) {} };
   const ax = document.getElementById('th-ax'), ay = document.getElementById('th-ay');
   ax.value = TH.x; ay.value = TH.y;
@@ -3868,6 +3869,28 @@ function thRunPaint() {
 
 const thKey = g => g.sub || g.theme;
 const thVis = () => TH.P.groups.filter(g => !g.zuwenig && (TH.lv === 'sub' ? g.sub : !g.sub));
+// Richtung je Korb (22.12.2026): wird er gegen den QQQ besser oder schlechter, und hält das an?
+// Richtung: Vorzeichen von 1W rel. QQQ; dreht erst, wenn der Ausschlag 2 Tage in Folge mindestens die halbe
+// typische Wochenbewegung des Korbs (Median |1W|) erreicht. Hält an: ≥ 3 der letzten 4 Wochen in dieser Richtung.
+function thDir(g, t) {
+  if (!g._dir) {
+    const w = TH.P.dates.map(d => g.hist.find(h => h.d === d)?.w ?? null);
+    const abs = w.filter(v => v != null).map(Math.abs).sort((a, b) => a - b), n = abs.length;
+    const min = n ? (n % 2 ? abs[(n - 1) / 2] : (abs[n / 2 - 1] + abs[n / 2]) / 2) / 2 : 0;
+    let dir = 0, gegen = 0;
+    g._dir = w.map((v, i) => {
+      if (v == null) return null;
+      const s = Math.abs(v) >= min ? Math.sign(v) : 0;
+      if (s && s !== dir) { if (++gegen >= 2 || !dir) { dir = s; gegen = 0; } } else gegen = 0;
+      if (!dir) return null;
+      const wo = [0, 5, 10, 15].filter(k => i >= k && w[i - k] != null && w[i - k] * dir > 0).length;
+      return { dir, wo, fest: wo >= 3 };
+    });
+  }
+  return g._dir[t] || null;
+}
+const thDirText = r => r ? `Wird ${r.dir > 0 ? 'besser' : 'schlechter'}, ${r.fest ? 'hält an' : 'noch kurz'} (${r.wo} von 4 Wochen ${r.dir > 0 ? 'vor' : 'hinter'} dem QQQ)` : '';
+const thDirMark = r => `<span class="th-dir ${r ? (r.dir > 0 ? 'th-pos' : 'th-neg') + (r.fest ? '' : ' kurz') : ''}" title="${thDirText(r)}" aria-label="${thDirText(r)}" role="img">${r ? (r.dir > 0 ? '▲' : '▼') : ''}</span>`;
 const thAt = (g, t) => g.hist.find(h => h.d === TH.P.dates[t]) || null;
 
 function thRender() {
@@ -3909,9 +3932,9 @@ function thDraw() {
   pts.sort((a, b) => (thKey(a.g) === TH.sel) - (thKey(b.g) === TH.sel));
   s += pts.map(p => {
     const on = thKey(p.g) === TH.sel || (!TH.sel && lead[0] === thKey(p.g));
-    const hit = TH.qTick && thHasHit(p.g);
+    const hit = TH.qTick && thHasHit(p.g), dr = thDir(p.g, TH.t);
     const op = (.3 + .7 * (p.h.b50 ?? 0) / 100) * (TH.qTick && !hit ? .3 : 1);
-    return `<circle data-k="${thEsc(thKey(p.g))}" cx="${X(p.h[TH.x])}" cy="${Y(p.h[TH.y])}" r="${r(p.g)}" fill="${on ? 'var(--amber)' : 'var(--accent)'}" fill-opacity="${on ? 1 : op}" stroke="${hit ? 'var(--text)' : 'var(--card)'}" stroke-width="${hit ? 2.5 : 1}" style="cursor:pointer"><title>${thEsc(thKey(p.g))}: ${thFmt(p.h[TH.x])} / ${thFmt(p.h[TH.y])} pp</title></circle>`;
+    return `<circle data-k="${thEsc(thKey(p.g))}" cx="${X(p.h[TH.x])}" cy="${Y(p.h[TH.y])}" r="${r(p.g)}" fill="${dr ? (dr.dir > 0 ? 'var(--green)' : 'var(--red)') : 'var(--accent)'}" fill-opacity="${op}" stroke="${on ? 'var(--amber)' : hit ? 'var(--text)' : 'var(--card)'}" stroke-width="${on || hit ? 2.5 : 1}" style="cursor:pointer"><title>${thEsc(thKey(p.g))}: ${thFmt(p.h[TH.x])} / ${thFmt(p.h[TH.y])} pp${dr ? ' · ' + thDirText(dr) : ''}</title></circle>`;
   }).join('');
   const boxes = [];
   for (const k of lead) {
@@ -3932,7 +3955,7 @@ function thRank() {
   const rows = thVis().map(g => ({ g, h: thAt(g, t) })).filter(r => r.h).sort((a, b) => (b.h[TH.y] ?? -1e9) - (a.h[TH.y] ?? -1e9));
   document.getElementById('th-lt').textContent = `Rangliste nach ${TH_AX[TH.y]}`;
   document.getElementById('th-rk').innerHTML = rows.map(({ g, h }) => `<tr data-k="${thEsc(thKey(g))}" class="${thKey(g) === TH.sel ? 'sel' : ''}${TH.qTick ? (thHasHit(g) ? ' th-hit' : ' th-miss') : ''}">
-    <td><input type="checkbox" class="th-pk-grp" data-k="${thEsc(thKey(g))}" title="Alle ${g.n} Titel dieses Korbs auswählen" aria-label="${thEsc(thKey(g))} auswählen"> ${thEsc(thKey(g))}${(g.signale || []).length && t === last ? ` <span class="badge badge-amber">${g.signale.map(r => TH_RULE[r] || r).join(', ')}</span>` : ''}${g.spekulativ && t === last ? ' <span class="badge badge-red" title="Gesamt-Median ≥ 15 pp über dem Median der handelbaren Titel">Spekulation</span>' : ''}<span class="muted">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · handelbar ${g.handel?.n ?? '—'}${g.etf && t === last ? ` · gg. ${thEsc(g.etf.s)} 1M ${thFmt(g.vs_etf?.m)}` : ''}</span></td>
+    <td><input type="checkbox" class="th-pk-grp" data-k="${thEsc(thKey(g))}" title="Alle ${g.n} Titel dieses Korbs auswählen" aria-label="${thEsc(thKey(g))} auswählen"> ${thDirMark(thDir(g, t))}${thEsc(thKey(g))}${(g.signale || []).length && t === last ? ` <span class="badge badge-amber">${g.signale.map(r => TH_RULE[r] || r).join(', ')}</span>` : ''}${g.spekulativ && t === last ? ' <span class="badge badge-red" title="Gesamt-Median ≥ 15 pp über dem Median der handelbaren Titel">Spekulation</span>' : ''}<span class="muted">${g.sub ? thEsc(g.theme) + ' · ' : ''}${g.n} Titel · handelbar ${g.handel?.n ?? '—'}${g.etf && t === last ? ` · gg. ${thEsc(g.etf.s)} 1M ${thFmt(g.vs_etf?.m)}` : ''}</span></td>
     <td class="${thCls(h.w)}">${thFmt(h.w)}</td><td class="${thCls(h.m)}">${thFmt(h.m)}</td><td class="${thCls(h.q)}">${thFmt(h.q)}</td>
     <td>${t === last ? g.weeks + '/4' : '—'}</td><td>${h.b50 ?? '—'} %</td></tr>`).join('');
   thPickSync();
