@@ -29,7 +29,17 @@ Warum ET und nicht MEZ: Europa und die USA stellen die Uhr an verschiedenen Tage
 ist immer 09:40 ET, aber nicht immer 15:40 MEZ. Datum = heutiger US-Handelstag (nach 16:00 ET bzw.
 am Wochenende der nächste Wochentag; US-Feiertage kennt die Brücke nicht).
 
-## 3-Stopp-Modell — Variante B (seit 10.12.2026)
+## 3-Stopp-Modell — Variante 1: getrennte Käufe (Standard seit 23.12.2026)
+Je Block legt die Brücke einen **eigenen Kauf mit genau einem angehängten Stopp** an (`orders.py`), alles
+nicht übermittelt. Beispiel 2 Stück: Kauf 1 mit Stopp −1R, Kauf 1 mit Stopp −0,66R; Trigger, Limit und Startzeit gleich.
+- **In TWS alle Käufe übermitteln** (2 bzw. 3 statt einem). Danach liegt alles bei IBKR, Mac und TWS dürfen aus sein.
+- Die Stückzahl passt von selbst: TWS gibt einem angehängten Stopp immer die Stückzahl seines Kaufs.
+- Es kann nur ein Teil der Käufe ausgeführt werden (Limit). Beim Erfassen im Tool die Stückzahl prüfen.
+- Scheitert das Anlegen mittendrin, storniert die Brücke die schon angelegten Orders.
+- ⚠️ **Live noch ungetestet:** nach dem ersten Kauf prüfen, ob jeder Stopp seine Stückzahl und keine gemeinsame OCA-Gruppe hat.
+- Zurück zu Variante B: Brücke mit `--one-buy` starten.
+
+## 3-Stopp-Modell — Variante B (10.12.–23.12.2026, nur noch mit `--one-buy`)
 Schalter „3-Stopp-Modell" im Rechner über „An TWS senden" (wird lokal gemerkt). Blöcke: −1R (= harter Stopp),
 −0,66R, −0,33R; Stückzahl-Vorschlag Drittel, Rest zuerst auf die tieferen Stopps (5 → 2/2/1), überschreibbar.
 
