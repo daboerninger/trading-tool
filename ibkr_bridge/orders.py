@@ -28,6 +28,9 @@ def build_brackets(o, Order, next_id, split_buys=True):
         if o.get("stop_limit"):
             stop.orderType, stop.lmtPrice = "STP LMT", o["stop_limit"]
         stop.parentId = buy.orderId
+        # Nummer sofort nach der des Kaufs ziehen: TWS verlangt steigende Nummern in Sendereihenfolge
+        # (sonst Fehler 103 „Doppelt vorhandene Order-ID“ ab dem zweiten Paar).
+        stop.orderId = next_id()
         pairs.append((buy, stop))
     return pairs
 

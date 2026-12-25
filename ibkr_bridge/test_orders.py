@@ -79,6 +79,21 @@ class Place(unittest.TestCase):
         self.assertEqual([o.action for o in ib.placed], ["BUY", "SELL", "BUY", "SELL"])
         self.assertEqual(ib.cancelled, [])
 
+    def test_ordernummern_steigen_in_sendereihenfolge(self):
+        """TWS lehnt eine Nummer unter der zuletzt gesendeten ab (Fehler 103, ADPT 24.12.2026)."""
+        c = itertools.count(99)
+        ib = FakeIB()
+        ib_place = ib.placeOrder
+
+        def place(contract, o):          # wie ib_insync: fehlende Nummer beim Senden ziehen
+            o.orderId = o.orderId or next(c)
+            return ib_place(contract, o)
+        ib.placeOrder = place
+        o = {**SPCX, "shares": 6, "stops": [(148.11, 2), (149.9, 2), (151.6, 2)]}
+        ids = place_brackets(ib, None, build_brackets(o, Order, lambda: next(c)))
+        self.assertEqual(ids, [99, 100, 101, 102, 103, 104])
+        self.assertEqual([x.parentId for x in ib.placed if x.action == "SELL"], [99, 101, 103])
+
     def test_abbruch_storniert_angelegte(self):
         ib = FakeIB(fail_at=2)
         with self.assertRaisesRegex(RuntimeError, "Verbindung weg.*storniert"):

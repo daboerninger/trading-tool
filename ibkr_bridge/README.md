@@ -39,6 +39,31 @@ nicht übermittelt. Beispiel 2 Stück: Kauf 1 mit Stopp −1R, Kauf 1 mit Stopp 
 - ⚠️ **Live noch ungetestet:** nach dem ersten Kauf prüfen, ob jeder Stopp seine Stückzahl und keine gemeinsame OCA-Gruppe hat.
 - Zurück zu Variante B: Brücke mit `--one-buy` starten.
 
+## Konzept: Käufe, Stopps und Gebühren (25.12.2026)
+**Standard ist Variante 1 mit dem IBKR-Tarif „Gestaffelt" (Tiered).** Ein Kauf pro Block: 1 Stück = 1 Kauf,
+2 Stück = 2 Käufe, ab 3 Stück = 3 Käufe.
+
+| Kaufwert der Position | 1 Kauf, Fixed | 3 Käufe, Fixed | 3 Käufe, Tiered |
+|---|---|---|---|
+| bis 100 $ | 1 % | 1 % | 1 %, höchstens 1,05 $ |
+| 150 $ | 1,00 $ | 1,50 $ | 1,05 $ |
+| 200 $ | 1,00 $ | 2,00 $ | 1,05 $ |
+| ab 300 $ | 1,00 $ | 3,00 $ | 1,05 $ |
+
+- Fixed: mind. 1,00 $ pro Order. Tiered: mind. 0,35 $ pro Order, dazu Börsen- und Clearinggebühren (bei kleinen
+  Stückzahlen geschätzt wenige Cent). Beide höchstens 1 % des Orderwerts. Beispiele für drei gleich große Blöcke.
+- Der Unterschied entsteht nur beim Kauf; die Block-Stopps lösen in beiden Varianten einzeln aus.
+- **Warum nicht ein Kauf (Variante B):** Die Aufteilung braucht Mac, TWS und Brücke. Am 23.12. kam sie ohne
+  TWS-Verbindung erst 3 h 46 min (SPCX) bzw. 2 h 03 min (TENB) nach dem Kauf. Bis dahin gilt für alle Stück −1R
+  statt im Schnitt rund −0,66R (drei gleiche Blöcke).
+- **Tarif:** am 25.12.2026 auf Tiered umgestellt, wirksam voraussichtlich ab 28.12., spätestens 29.12. Tiered gilt nur
+  für SMART-Orders; die Brücke sendet über SMART.
+- **Rückfallebene:** Hat nach dem ersten echten Kauf ein Stopp die falsche Stückzahl oder liegen Stopps in einer
+  gemeinsamen OCA-Gruppe, auf Variante B (`--one-buy`) umstellen. Dann müssen Mac und TWS in der US-Handelszeit laufen.
+- R und P&L bleiben brutto, Gebühren fließen dort nicht ein.
+
+Quelle: https://www.interactivebrokers.ie/en/pricing/commissions-stocks.php?region=americas (Stand 24.12.2026)
+
 ## 3-Stopp-Modell — Variante B (10.12.–23.12.2026, nur noch mit `--one-buy`)
 Schalter „3-Stopp-Modell" im Rechner über „An TWS senden" (wird lokal gemerkt). Blöcke: −1R (= harter Stopp),
 −0,66R, −0,33R; Stückzahl-Vorschlag Drittel, Rest zuerst auf die tieferen Stopps (5 → 2/2/1), überschreibbar.
