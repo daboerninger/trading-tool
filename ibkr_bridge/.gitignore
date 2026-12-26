@@ -3,3 +3,5 @@ __pycache__/
 bridge.log
 plans.json
 plans.json.tmp
+sent.json
+sent.json.tmp

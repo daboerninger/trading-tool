@@ -35,9 +35,57 @@ def build_brackets(o, Order, next_id, split_buys=True):
     return pairs
 
 
-def place_brackets(ib, contract, pairs):
+# Antworten von TWS auf einen Löschwunsch, nach denen die Order sicher weg ist:
+# 202 storniert, 135/10147 gibt es dort nicht. Alles andere (z. B. 161) heißt: sie kann noch da sein.
+GONE_CODES = {135, 202, 10147}
+CANCEL_WAIT = 3.0
+
+
+class PlaceError(RuntimeError):
+    """leftover: Ordernummern, deren Löschung TWS nicht bestätigt hat."""
+    def __init__(self, msg, leftover=()):
+        super().__init__(msg)
+        self.leftover = list(leftover)
+
+
+def cancel_all(ib, trades, reader=None):
+    """Löscht die Orders und liefert die Nummern, die danach noch in TWS stehen können.
+    Den lokalen Status nicht verwenden: ib_insync setzt ihn schon beim Löschwunsch auf Cancelled."""
+    ids, codes = [t.order.orderId for t in trades], {}
+
+    def on_error(req_id, code, msg="", contract=None):
+        if req_id in ids:
+            codes.setdefault(req_id, set()).add(code)
+
+    ib.errorEvent += on_error
+    try:
+        for t in trades:
+            try:
+                ib.cancelOrder(t.order)
+            except Exception:
+                pass                      # keine Antwort = nicht bestätigt
+        waited = 0.0
+        while waited < CANCEL_WAIT and any(i not in codes for i in ids):
+            try:
+                ib.sleep(0.25)
+            except Exception:
+                break
+            waited += 0.25
+    finally:
+        ib.errorEvent -= on_error
+    still_open = set()
+    if reader:
+        try:
+            still_open = {o["orderId"] for o in reader() if o["clientId"] == trades[0].order.clientId}
+        except Exception:
+            pass                          # Rücklesen kann nur Reste finden, nie eine Löschung beweisen
+    return [i for i in ids if not codes.get(i) or codes[i] - GONE_CODES or i in still_open]
+
+
+def place_brackets(ib, contract, pairs, reader=None):
     """Legt alle Paare an. Scheitert eines mittendrin, werden die schon angelegten storniert —
-    es soll nie eine halbe Aufteilung zum Übermitteln bereitliegen."""
+    es soll nie eine halbe Aufteilung zum Übermitteln bereitliegen. Was TWS nicht bestätigt löscht,
+    steht mit Nummer in der Meldung."""
     trades = []
     try:
         for buy, stop in pairs:
@@ -48,14 +96,12 @@ def place_brackets(ib, contract, pairs):
         if bad:
             raise RuntimeError(f"TWS hat Order {bad} abgelehnt")
     except Exception as e:
-        failed = []
-        for t in trades:
-            try:
-                ib.cancelOrder(t.order)
-            except Exception:
-                failed.append(t.order.orderId)
-        hint = f" — Order {failed} ließ sich nicht löschen, in TWS prüfen" if failed else " — angelegte Orders storniert, bitte in TWS prüfen"
-        raise RuntimeError(f"{e}{hint if trades else ''}") from e
+        if not trades:
+            raise PlaceError(str(e)) from e
+        left = cancel_all(ib, trades, reader)
+        hint = (f"⛔ Order {left} NICHT bestätigt gelöscht: in TWS von Hand löschen, nicht übermitteln" if left
+                else "angelegte Orders storniert, von TWS bestätigt")
+        raise PlaceError(f"{e} — {hint}", left) from e
     return [t.order.orderId for t in trades]
 
 

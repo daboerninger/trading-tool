@@ -26,8 +26,9 @@ Im Rechner über dem Knopf „An TWS senden" — Eingabe in **US-Ostküstenzeit 
 **Good After Time** (`YYYYMMDD HH:MM:SS US/Eastern`), der Kauf ist vorher inaktiv. Der Stopp hängt
 am Kauf und wird ohnehin erst nach dessen Ausführung scharf. Leer = sofort ab Börseneröffnung.
 Warum ET und nicht MEZ: Europa und die USA stellen die Uhr an verschiedenen Tagen um — „Open + 10 Min"
-ist immer 09:40 ET, aber nicht immer 15:40 MEZ. Datum = heutiger US-Handelstag (nach 16:00 ET bzw.
-am Wochenende der nächste Wochentag; US-Feiertage kennt die Brücke nicht).
+ist immer 09:40 ET, aber nicht immer 15:40 MEZ. Datum = heutiger US-Handelstag, nach Börsenschluss der nächste.
+Wochenenden, NYSE-Feiertage und verkürzte Tage (Schluss 13:00 ET) berechnet `us_calendar.py`; außerplanmäßige
+Schließungen kennt sie nicht. Eine Order am vorgesehenen Tag übermitteln: Später ist die Startzeit schon vorbei.
 
 ## 3-Stopp-Modell — Variante 1: getrennte Käufe (Standard seit 23.12.2026)
 Je Block legt die Brücke einen **eigenen Kauf mit genau einem angehängten Stopp** an (`orders.py`), alles
@@ -35,7 +36,8 @@ nicht übermittelt. Beispiel 2 Stück: Kauf 1 mit Stopp −1R, Kauf 1 mit Stopp 
 - **In TWS alle Käufe übermitteln** (2 bzw. 3 statt einem). Danach liegt alles bei IBKR, Mac und TWS dürfen aus sein.
 - Die Stückzahl passt von selbst: TWS gibt einem angehängten Stopp immer die Stückzahl seines Kaufs.
 - Es kann nur ein Teil der Käufe ausgeführt werden (Limit). Beim Erfassen im Tool die Stückzahl prüfen.
-- Scheitert das Anlegen mittendrin, storniert die Brücke die schon angelegten Orders.
+- Scheitert das Anlegen mittendrin, storniert die Brücke die schon angelegten Orders. Bestätigt TWS das nicht für
+  jede, nennt die Meldung die Nummern: diese in TWS von Hand löschen.
 - ⚠️ **Live noch ungetestet:** nach dem ersten Kauf prüfen, ob jeder Stopp seine Stückzahl und keine gemeinsame OCA-Gruppe hat.
 - Zurück zu Variante B: Brücke mit `--one-buy` starten.
 
@@ -103,3 +105,9 @@ Test ohne TWS: `python3 bridge.py --dry-run --http-port 8766 --allow-origin http
 ## Sicherungen
 Abgelehnt wird: Stopp ≥ Trigger, Limit > 1 % über Trigger, Stopp > 8 % unter Trigger,
 Positionswert über der Kapitalgrenze aus dem Rechner, Modus im Tool ≠ verbundenes TWS, fremde Webseiten (nur Trading Tool).
+
+**Doppelt senden:** Je Titel und Konto (Paper/Live) nimmt die Brücke nur einen Kauf pro Handelstag an und merkt ihn in
+`sent.json`. Der Eintrag entsteht vor dem Anlegen, die Sperre greift also auch nach „Keine Antwort“. Das Tool fragt
+dann nach, ob trotzdem angelegt werden soll. Blieb ein Abbruch unbestätigt, gilt die Sperre auch über den Tag hinaus.
+
+Tests: `.venv/bin/python -m unittest test_orders test_splitter test_calendar test_sent test_bridge -v`.

@@ -28,6 +28,7 @@ plans.json; nach dem Fill teilt die Brücke selbst auf und ÜBERMITTELT die Bloc
 Freigabe Daniel 10.12.2026, nur Schutz-Stopps. Schon wartende Pläne werden immer noch abgearbeitet.
 start_et (optional) = Uhrzeit in US-Ostküstenzeit, ab der der Kauf aktiv wird
 (TWS „Good After Time“). Leer = sofort ab Börseneröffnung.
+confirm_duplicate (optional) = true: trotz vorhandenem Kauf für denselben Titel anlegen (sonst 409, sent.py).
 """
 import argparse
 import json
@@ -35,7 +36,7 @@ import math
 import sys
 import threading
 import time as clock
-from datetime import datetime, time, timedelta
+from datetime import datetime, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from zoneinfo import ZoneInfo
 
@@ -57,6 +58,7 @@ ap.add_argument("--client-id", type=int, default=17)
 ap.add_argument("--http-port", type=int, default=HTTP_PORT, help="HTTP-Port der Brücke (Tests: anderer Port)")
 ap.add_argument("--allow-origin", action="append", default=[], help="zusätzliche erlaubte Seite (Tests)")
 ap.add_argument("--plans", help="Plan-Datei (Tests); Standard plans.json neben bridge.py")
+ap.add_argument("--sent", help="Datei der gesendeten Käufe (Tests); Standard sent.json neben bridge.py")
 ap.add_argument("--no-split", action="store_true", help="Aufteilung nach dem Fill ausschalten (dann bleibt ein Stopp über alles)")
 ap.add_argument("--one-buy", action="store_true", help="Variante B: ein Kauf, Aufteilung der Stopps erst nach dem Fill")
 args = ap.parse_args()
@@ -64,8 +66,10 @@ ALLOWED_ORIGINS |= set(args.allow_origin)
 HTTP_PORT = args.http_port
 PORTS = [args.port] if args.port else [7497, 7496]
 
-from orders import build_brackets, order_text, place_brackets  # noqa: E402
+from orders import PlaceError, build_brackets, order_text, place_brackets  # noqa: E402
+from sent import ANGELEGT, UNKLAR, Duplicate, Sent  # noqa: E402
 from splitter import Plans, Splitter, WARTEN, now_txt  # noqa: E402
+from us_calendar import close_time, session_day  # noqa: E402
 
 ib = None
 ib_lock = threading.Lock()
@@ -74,6 +78,7 @@ if not args.dry_run:
     from ib_insync import IB, Stock, Order  # noqa: E402
     ib = IB()
 plans = Plans(args.plans) if args.plans else Plans()
+sent = Sent(args.sent) if args.sent else Sent()
 
 
 def tws_orders():
@@ -148,6 +153,8 @@ def check(o):
             if not (time(9, 30) <= time(hh, mm) < time(16, 0)):
                 raise ValueError
             day = session_day_et()
+            if time(hh, mm) >= close_time(day):
+                err.append(f"Am {day:%d.%m.} schließt die Börse schon um {close_time(day):%H:%M} ET")
             gat = f"{day:%Y%m%d} {hh:02d}:{mm:02d}:00 US/Eastern"
             gat_txt = f"gültig ab {hh:02d}:{mm:02d} ET ({day:%d.%m.})"
         except ValueError:
@@ -159,13 +166,8 @@ def check(o):
 
 
 def session_day_et():
-    """Handelstag, für den die Order gilt: heute (US-Ostküste), nach 16:00 ET oder am
-    Wochenende der nächste Wochentag. US-Feiertage kennt die Funktion nicht."""
-    now = datetime.now(ET)
-    d = now.date() + timedelta(days=1) if now.time() >= time(16, 0) else now.date()
-    while d.weekday() >= 5:
-        d += timedelta(days=1)
-    return d
+    """Handelstag, für den die Order gilt (us_calendar.py: Wochenenden, Feiertage, verkürzte Tage)."""
+    return session_day(datetime.now(ET))
 
 
 def ensure_connected():
@@ -196,15 +198,26 @@ def current_mode():
         return ensure_connected()
 
 
-def place(o):
+def place(o, confirmed=False):
     """Kauf STP LMT (DAY) + ein angehängter Stopp (GTC), alles transmit=False. Mit o["stops"]
-    (3-Stopp-Modell) je Block ein eigener Kauf; mit --one-buy stattdessen ein Plan in plans.json."""
+    (3-Stopp-Modell) je Block ein eigener Kauf; mit --one-buy stattdessen ein Plan in plans.json.
+    Gibt es für den Titel schon einen Kauf, wird ohne confirmed abgelehnt (sent.py)."""
     with ib_lock:
-        ensure_connected()
+        mode, _ = ensure_connected()
         c = Stock(o["ticker"], "SMART", "USD")
         if not ib.qualifyContracts(c):
             raise RuntimeError(f"{o['ticker']} bei IBKR nicht gefunden")
-        ids = place_brackets(ib, c, build_brackets(o, Order, ib.client.getReqId, split_buys=not args.one_buy))
+        pairs = build_brackets(o, Order, ib.client.getReqId, split_buys=not args.one_buy)
+        entry = sent.begin(o["ticker"], mode, session_day_et().isoformat(), o["shares"], now_txt(), confirmed)
+        try:
+            ids = place_brackets(ib, c, pairs, reader=tws_orders)
+        except PlaceError as e:
+            if e.leftover:
+                sent.finish(entry, UNKLAR, e.leftover)
+            else:
+                sent.drop(entry)
+            raise
+        sent.finish(entry, ANGELEGT, ids)
         if args.one_buy and o.get("stops") and len(o["stops"]) > 1 and not args.no_split:
             plans.add({"ticker": o["ticker"], "parent_id": ids[0], "child_id": ids[1], "shares": o["shares"],
                        "hard_stop": o["stop"], "blocks": [[p, q] for p, q in o["stops"]], "port": ib.client.port,
@@ -249,7 +262,8 @@ class H(BaseHTTPRequestHandler):
         waiting = [f"{p['ticker']} ({p['shares']} Stk.)" for p in plans.waiting()]
         self._json(200, {"ok": True, "mode": mode, "tws": True if port else None, "port": port,
                          "split": bool(ib) and not args.no_split,
-                         "split_mode": "nach_kauf" if args.one_buy else "getrennte_kaeufe", "plans_waiting": waiting})
+                         "split_mode": "nach_kauf" if args.one_buy else "getrennte_kaeufe", "plans_waiting": waiting,
+                         "session_day": session_day_et().isoformat()})
 
     def do_POST(self):
         if self.path != "/order":
@@ -278,7 +292,10 @@ class H(BaseHTTPRequestHandler):
             print("TROCKENLAUF", text, flush=True)
             return self._json(200, {"ok": True, "mode": mode, "order": o, "text": text, "ids": None})
         try:
-            ids = place(o)
+            ids = place(o, confirmed=raw.get("confirm_duplicate") is True)
+        except Duplicate as e:
+            print("ABGELEHNT doppelt", text, e, flush=True)
+            return self._json(409, {"ok": False, "duplicate": True, "error": str(e)[:300]})
         except Exception as e:
             print("FEHLER", text, e, flush=True)
             return self._json(502, {"ok": False, "error": str(e)[:300]})

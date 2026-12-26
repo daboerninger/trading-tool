@@ -2309,7 +2309,7 @@ async function odBridge() {
   try {
     const j = await (await fetch(BRIDGE + '/status', { signal: AbortSignal.timeout(9000) })).json();
     OD.bridge = j.tws === false ? null : j.mode;
-    OD.waiting = j.plans_waiting || []; OD.splitMode = j.split_mode || '';
+    OD.waiting = j.plans_waiting || []; OD.splitMode = j.split_mode || ''; OD.sessionDay = j.session_day || '';
     OD.bridgeTxt = j.tws === false ? 'Brücke läuft, TWS nicht erreichbar' : `Brücke bereit · ${j.mode}`;
   } catch { OD.bridge = null; OD.waiting = []; OD.bridgeTxt = 'Brücke nicht erreichbar'; }
 }
@@ -2431,16 +2431,22 @@ async function sendOrderFenster() {
     if (gz()) return showToast(gz(), 'error');
     if (!confirm(`[${OD.bridge}]  ${k.ticker}: KAUF ${o.shares} Stk. · Trigger ${fmt(o.trigger)} · Limit ${fmt(o.limit)} · Stopp ${fmt(o.stop)}`
       + (split ? `\n${OD.splitMode === 'getrennte_kaeufe' && split.stops.length > 1 ? `${split.stops.length} getrennte Käufe, alle übermitteln. Stopps` : 'Nach dem Kauf teilt die Brücke auf'}: ${split.stops.map(x => `${x.qty}× ${fmt(x.price)}`).join(' / ')}` : '')
-      + (startEt ? `\nKauf gültig ab ${startEt} US-Zeit = ${etToLocal(startEt)} Uhr bei dir` : weg === '10min' ? '' : '\nKauf gültig sofort ab Börseneröffnung') + offen
+      + (startEt ? `\nKauf gültig ab ${OD.sessionDay ? fmtDate(OD.sessionDay) + ', ' : ''}${startEt} US-Zeit = ${etToLocal(startEt)} Uhr bei dir` : weg === '10min' ? '' : '\nKauf gültig sofort ab Börseneröffnung') + offen
       + (doppelt ? `\n\n⚠️ Für ${k.ticker} gibt es schon eine Order. Ist sie in TWS nicht gelöscht, kaufst du doppelt.` : '')
       + '\n\nKauf wird in TWS angelegt, aber NICHT übermittelt.')) return;
     if (gz()) return showToast(gz(), 'error');
     const id = odSichern();
     if (!id) return;
-    const j = await (await fetch(BRIDGE + '/order', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const senden = async extra => (await fetch(BRIDGE + '/order', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ticker: k.ticker, ...o, max_notional: env.depot > 0 ? env.depot * env.posCap / 100 : null,
-        expect_mode: OD.bridge, start_et: startEt || null, stops: split ? split.stops : null }),
+        expect_mode: OD.bridge, start_et: startEt || null, stops: split ? split.stops : null, ...extra }),
       signal: AbortSignal.timeout(20000) })).json();
+    let j = await senden({});
+    if (j.duplicate) {
+      if (!confirm(`⚠️ ${j.error}\n\nErst in TWS nachsehen und alte Orders löschen, sonst kaufst du doppelt.\nTrotzdem eine weitere Order anlegen?`)) return;
+      if (gz()) return showToast(gz(), 'error');
+      j = await senden({ confirm_duplicate: true });
+    }
     if (!j.ok) return showToast('Abgelehnt: ' + j.error, 'error');
     merkeOrder(id, k.ticker, { weg, ...o, ...(startEt ? { start_et: startEt } : {}), ...(weg === '10min' ? { bar1: (({ h, l, c }) => ({ h, l, c }))(odInp()) } : {}), mode: j.mode, ...(weg === 'standard' ? {} : { ausloeser: document.getElementById('od-ausl').value,
       peers: document.getElementById('od-peers').checked, qqq_run: document.getElementById('od-run').checked,
