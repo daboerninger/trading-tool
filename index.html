@@ -180,14 +180,23 @@
     .pos-pnl-sub { font-size: var(--fs-base); }
     .pos-kurs-row { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
     .pos-kurs-row .field { width: 170px; }
-    .pos-dist { font-family: 'DM Mono', monospace; font-size: var(--fs-md); padding-bottom: 8px; }
     .pos-lbl { font-family: 'DM Sans', sans-serif; font-size: var(--fs-sm); color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; }
     .pos-stopp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
     .pos-stopp .pos-lbl { margin-right: 4px; }
+    .st-box { margin-top: 12px; }
+    .st-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
+    .st-risk { font-family: 'DM Mono', monospace; font-size: var(--fs-base); }
+    .st-row { display: grid; grid-template-columns: 60px 100px 76px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); font-family: 'DM Mono', monospace; font-size: var(--fs-md); }
+    .st-dist { color: var(--text-muted); font-size: var(--fs-base); }
+    .st-act { display: inline-flex; gap: 8px; }
+    .st-edit { display: flex; flex-wrap: wrap; } .st-edit input { width: 100px; padding: 5px 8px; } .st-edit .st-q { width: 64px; } .st-edit .st-act { margin-left: auto; }
+    .st-warn { color: var(--amber); font-size: var(--fs-base); padding: 6px 0; } .st-warn .link-btn { color: inherit; }
+    .st-box .pos-stopp { padding-top: 8px; border-top: 1px solid var(--border); margin-top: 0; }
     .pos-trail { display: inline-flex; gap: 8px; margin-left: auto; }
     .pos-trail input { width: 150px; padding: 5px 8px; font-size: var(--fs-base); }
     @media (max-width: 600px) {
-      .stopp-pill, .pos-trail .btn, .position-actions .btn { min-height: 38px; }
+      .stopp-pill, .pos-trail .btn, .st-act .btn, .position-actions .btn { min-height: 38px; }
+      .st-row { grid-template-columns: auto auto 1fr auto; } .st-row .st-dist { grid-column: 1 / 4; } .st-row .st-act { grid-column: 1 / -1; } .st-row .st-act .btn { flex: 1; } .st-edit .st-act { margin-left: 0; width: 100%; }
       .pos-trail { margin-left: 0; width: 100%; } .pos-trail input { flex: 1; width: auto; }
     }
 
@@ -2019,7 +2028,7 @@ function renderKandidaten() {
       document.getElementById('ef-kurs').value  = k.entry.toFixed(2);
       document.getElementById('ef-datum').value = new Date().toISOString().split('T')[0];
       document.getElementById('ef-hint').textContent = `Geplanter Entry: ${fmt(k.entry)} € — bitte tatsächlichen Kaufkurs bestätigen oder anpassen.`
-        + (lo ? ` Stopp ${fmt(lo.stop)} und ${lo.shares} Stück aus der gesendeten Order vom ${fmtDate(lo.ts)}.` : '');
+        + (lo ? ` ${lo.stops?.length > 1 ? 'Stopps ' + lo.stops.map(x => `${x.qty}× ${fmt(x.price)}`).join(' / ') : 'Stopp ' + fmt(lo.stop)} und ${lo.shares} Stück aus der gesendeten Order vom ${fmtDate(lo.ts)}.` : '');
       openModal('modal-erfassen');
 
       document.getElementById('btn-ef-save').onclick = () => {
@@ -2078,6 +2087,9 @@ function renderKandidaten() {
           oneR: +(kaufkurs + (kaufkurs - k.stopp_hard)).toFixed(4),
           teilverkäufe: [], status: 'offen',
         };
+        // 26.12.2026: Stopps je Block aus der gesendeten Order, mit den Preisen, die in TWS stehen
+        const blocks = (lo?.stops || []).map(x => ({ qty: +x.qty, price: +x.price }));
+        if (blocks.length && blocks.reduce((a, b) => a + b.qty, 0) === pos.aktien) setStopps(pos, blocks);
         const positions = LS.get(KEY_POS);
         positions.push(pos);
         LS.set(KEY_POS, positions);
@@ -2448,7 +2460,7 @@ async function sendOrderFenster() {
       j = await senden({ confirm_duplicate: true });
     }
     if (!j.ok) return showToast('Abgelehnt: ' + j.error, 'error');
-    merkeOrder(id, k.ticker, { weg, ...o, ...(startEt ? { start_et: startEt } : {}), ...(weg === '10min' ? { bar1: (({ h, l, c }) => ({ h, l, c }))(odInp()) } : {}), mode: j.mode, ...(weg === 'standard' ? {} : { ausloeser: document.getElementById('od-ausl').value,
+    merkeOrder(id, k.ticker, { weg, ...o, ...(split ? { stops: split.stops } : {}), ...(startEt ? { start_et: startEt } : {}), ...(weg === '10min' ? { bar1: (({ h, l, c }) => ({ h, l, c }))(odInp()) } : {}), mode: j.mode, ...(weg === 'standard' ? {} : { ausloeser: document.getElementById('od-ausl').value,
       peers: document.getElementById('od-peers').checked, qqq_run: document.getElementById('od-run').checked,
       ext: n4(r.ext), ext_sun: n4(r.ext_sun), atr_abs: n4(r.atrAbs), risk_eur: n4(r.shares * r.rps) }),
       ...(weg === 'gap' ? { tag: orderTag(), premarket: odNum('od-p'), faktor: r.faktor } : {}) });
@@ -2516,6 +2528,109 @@ function initPositions() {
   renderPositions();
 }
 
+// Stopps je Block (26.12.2026): p.stopps = [{ qty, price }], engster zuerst. Fehlt das Feld
+// (aeltere Positionen, Kauf ohne Aufteilung), gilt ein Stopp ueber alles. stopp_aktuell ist immer der
+// tiefste offene Stopp. Setzt /trail nur stopp_aktuell hoeher, ziehen alle tieferen Bloecke mit.
+function stoppsOf(p) {
+  const akt = p.stopp_aktuell || p.stopp_hard || 0;
+  if (!Array.isArray(p.stopps) || !p.stopps.length) return [{ qty: p.aktien || 0, price: akt }];
+  return p.stopps.map(x => ({ qty: x.qty, price: Math.max(x.price, akt) })).sort((a, b) => b.price - a.price);
+}
+function setStopps(p, stopps) {
+  p.stopps = stopps.filter(x => x.qty > 0 && x.price > 0).sort((a, b) => b.price - a.price);
+  if (p.stopps.length) p.stopp_aktuell = p.stopps[p.stopps.length - 1].price;
+}
+function updatePosition(id, fn) {
+  const all = LS.get(KEY_POS), p = all.find(x => x.id === id);
+  if (!p) return null;
+  fn(p);
+  LS.set(KEY_POS, all);
+  saveToFirestore('positions', p);
+  return p;
+}
+const stoppRps = p => (p.stopp_hard > 0 && p.entry > p.stopp_hard) ? p.entry - p.stopp_hard : 0;
+const STOPP_EDIT = { id: null, i: -1 };   // Zeile, die gerade geaendert wird
+
+function stoppBlock(p) {
+  const st = stoppsOf(p), rps = stoppRps(p), sum = st.reduce((a, x) => a + x.qty, 0), fehlt = (p.aktien || 0) - sum;
+  // Verlust, falls ab jetzt alle Stopps ausgeloest werden; R auf die urspruengliche Groesse
+  const n0 = (p.aktien || 0) + (p.teilverkäufe || []).reduce((a, t) => a + (t.shares || 0), 0);
+  const risk = st.reduce((a, x) => a + x.qty * (p.entry - x.price), 0);
+  const riskR = rps > 0 && n0 > 0 ? ` (${fmt(Math.abs(risk) / (rps * n0))}R)` : '';
+  const rows = st.map((x, i) => {
+    if (STOPP_EDIT.id === p.id && STOPP_EDIT.i === i) return `
+      <div class="st-row st-edit">
+        <input type="number" class="st-q" min="0" step="1" value="${x.qty}" aria-label="Stück"> <span class="c-muted">Stk. bei</span>
+        <input type="number" class="st-p" min="0" step="0.01" value="${+x.price.toFixed(2)}" aria-label="Stopp-Kurs">
+        <span class="st-act"><button type="button" class="btn btn-primary btn-sm" data-st="save" data-id="${p.id}" data-i="${i}">Speichern</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-st="cancel" data-id="${p.id}">Abbrechen</button></span>
+      </div>`;
+    const r = rps > 0 ? (x.price - p.entry) / rps : null;
+    return `
+      <div class="st-row">
+        <span class="st-qty">${x.qty} Stk.</span>
+        <span class="st-price">${fmt(x.price)} €</span>
+        <span class="st-r" style="color:${x.price >= p.entry ? 'var(--green)' : 'var(--red)'}">${r == null ? '' : (r > 0 ? '+' : r < 0 ? '−' : '') + fmt(Math.abs(r)) + 'R'}</span>
+        <span class="st-dist" data-stopp="${x.price}"></span>
+        <span class="st-act"><button type="button" class="btn btn-ghost btn-sm" data-st="edit" data-id="${p.id}" data-i="${i}">Ändern</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-st="hit" data-id="${p.id}" data-i="${i}">Ausgelöst</button></span>
+      </div>`;
+  }).join('');
+  const warn = fehlt > 0 ? `<div class="st-warn">⚠️ ${fehlt} Stück ohne Stopp. <button type="button" class="link-btn" data-st="add" data-id="${p.id}">Stopp ergänzen</button></div>`
+    : fehlt < 0 ? `<div class="st-warn">⚠️ Stopps über ${sum} Stück, im Bestand sind ${p.aktien}. Stückzahl anpassen (0 entfernt die Zeile).</div>` : '';
+  const alle = [['−0,66R', p.stopp_066r], ['−0,33R', p.stopp_033r], ['BE', p.stopp_breakeven]]
+    .filter(([, v]) => v > 0 && st.some(x => x.price < +v.toFixed(2) - 0.0001))
+    .map(([l, v]) => `<button type="button" class="stopp-pill" data-st="all" data-id="${p.id}" data-val="${+v.toFixed(2)}" title="Höher liegende Stopps bleiben stehen">${l} ${fmt(v)} €</button>`).join('');
+  return `
+    <div class="st-head"><span class="pos-lbl">${st.length > 1 ? 'Stopps' : 'Stopp'}</span>
+      <span class="st-risk">${risk > 0 ? `Risiko offen ${fmt(risk)} €${riskR}` : `Kein Risiko offen · gesichert ${fmt(-risk)} €${riskR}`}</span></div>
+    ${rows}${warn}
+    <div class="pos-stopp">
+      ${alle ? `<span class="pos-lbl">${st.length > 1 ? 'Alle auf' : 'Auf'}</span>${alle}` : ''}
+      <span class="pos-trail">
+        <input type="number" class="trailing-input" data-id="${p.id}" step="0.01" placeholder="Nachziehen unter …" title="Stopp = dieser Wert −0,25 %. Wird mit dem aktuellen Kurs vorbelegt, z. B. auf das Tagestief ändern.">
+        <button class="btn btn-ghost btn-sm btn-calc-trailing" data-id="${p.id}">Vorschlag</button>
+      </span>
+    </div>`;
+}
+// Zieht alle tieferen Stopps auf val hoch, hoehere bleiben. Liefert die Zahl der bewegten Zeilen.
+function raiseStopps(id, val) {
+  let n = 0;
+  updatePosition(id, p => setStopps(p, stoppsOf(p).map(x => x.price < val - 0.0001 ? (n++, { ...x, price: val }) : x)));
+  STOPP_EDIT.id = null;
+  showToast(`${n === 1 ? 'Stopp' : n + ' Stopps'} auf ${fmt(val)} € gesetzt — in TWS nachziehen`, 'success');
+  renderPositions();
+}
+function onStoppClick(btn) {
+  const id = btn.dataset.id, i = +btn.dataset.i, p = LS.get(KEY_POS).find(x => x.id === id);
+  if (!p) return;
+  const st = stoppsOf(p);
+  switch (btn.dataset.st) {
+    case 'edit': Object.assign(STOPP_EDIT, { id, i }); break;
+    case 'cancel': STOPP_EDIT.id = null; break;
+    case 'all': return raiseStopps(id, +btn.dataset.val);
+    case 'add': {
+      const qty = p.aktien - st.reduce((a, x) => a + x.qty, 0);
+      updatePosition(id, x => setStopps(x, [...st, { qty, price: st[st.length - 1].price }]));
+      Object.assign(STOPP_EDIT, { id, i: st.length });
+      break;
+    }
+    case 'hit': return st[i].qty >= p.aktien ? openClosePos(id, st[i]) : openTeilverkauf(id, st[i]);
+    case 'save': {
+      const row = btn.closest('.st-row'), qty = Number(row.querySelector('.st-q').value), price = parseFloat(row.querySelector('.st-p').value);
+      if (!Number.isInteger(qty) || qty < 0 || row.querySelector('.st-q').value === '') return showToast('Ganze Stückzahl eingeben', 'error');
+      if (qty > 0 && !(price > 0)) return showToast('Stopp-Kurs eingeben', 'error');
+      if (qty === 0 && st.length === 1) return showToast('Der letzte Stopp lässt sich nicht entfernen', 'error');
+      updatePosition(id, x => setStopps(x, st.map((s, j) => j === i ? { qty, price } : s)));
+      STOPP_EDIT.id = null;
+      showToast(qty ? `Stopp gesetzt: ${qty}× ${fmt(price)} € — in TWS nachziehen` : 'Stopp entfernt', 'success');
+      break;
+    }
+  }
+  renderPositions();
+  if (STOPP_EDIT.id) document.querySelector('.st-edit .st-p')?.focus();
+}
+
 function renderPositions() {
   const list = document.getElementById('positions-list');
   if (!list) return;   // Reiter noch nicht gebaut (Start ist Themes)
@@ -2530,16 +2645,10 @@ function renderPositions() {
   }
 
   // 4.12.2026 (A1): eine Kursangabe statt zwei. Das Kursfeld treibt P&L (oben rechts),
-  // Abstand zum Stopp und den Balken und fuellt den Nachzieh-Wert vor; dieser bleibt
-  // editierbar (z. B. Tagestief statt aktueller Kurs). Der aktuelle Stopp ist die
-  // hervorgehobene Pille, eine eigene Zeile „Aktueller Stopp“ entfaellt.
+  // Abstand je Stopp und den Balken und fuellt den Nachzieh-Wert vor; dieser bleibt
+  // editierbar (z. B. Tagestief statt aktueller Kurs). Stopps: eine Zeile je Block (stoppBlock).
   const heute = new Date().toISOString().split('T')[0];
   list.innerHTML = positions.map(p => {
-    const akt = p.stopp_aktuell || p.stopp_hard;
-    const isCurrent = v => Math.abs(v - akt) < 0.0001;
-    const pill = (v, label, cls) => (v != null && !isNaN(v)) ? `<button type="button" class="stopp-pill ${isCurrent(v) ? 'current' : cls}" data-id="${p.id}" data-stopp-val="${v}" ${isCurrent(v) ? 'title="aktueller Stopp"' : 'title="Als Stopp setzen"'}>${label} ${fmt(v)} €</button>` : '';
-    const stufen = [p.stopp_hard, p.stopp_066r, p.stopp_033r, p.stopp_breakeven].filter(v => v != null && !isNaN(v));
-    const eigen  = !stufen.some(isCurrent);   // nachgezogener Stopp, der auf keiner Stufe liegt
     const tv = (p.teilverkäufe || []);
     const ht = tradingDaysBetween(p.kaufdatum, heute);
     const themeKurz = (p.theme || '').split(/\s*[\/(]/)[0].trim();
@@ -2556,7 +2665,7 @@ function renderPositions() {
               <span>Kauf ${fmtDate(p.kaufdatum)}${ht != null ? ` · ${ht} HT` : ''}</span>
               <span>Entry ${fmt(p.entry)} €</span>
               <span>${p.aktien} Stück</span>
-              <span>Risiko ${fmt(p.risk_eur)} € (${p.entry && p.stopp_hard ? '−' + fmt((p.entry-p.stopp_hard)/p.entry*100,2)+'%' : '—'})</span>
+              <span title="Anfangsrisiko, wenn alles am harten Stopp rausgeht">1R = ${fmt(p.risk_eur)} € (${p.entry && p.stopp_hard ? '−' + fmt((p.entry-p.stopp_hard)/p.entry*100,2)+'%' : '—'})</span>
               <span>+1R bei ${fmt(p.oneR)} €</span>
             </div>
           </div>
@@ -2568,24 +2677,12 @@ function renderPositions() {
             <label for="kurs-${p.id}">Aktueller Kurs (€)</label>
             <input type="number" id="kurs-${p.id}" class="kurs-aktuell" data-id="${p.id}" step="0.01" placeholder="${fmt(p.entry)}" value="${p.kurs_aktuell || ''}">
           </div>
-          <div class="pos-dist" id="kpnl-dist-${p.id}"></div>
         </div>
         <div id="pos-bar-wrap-${p.id}" style="display:none">
           <div class="pos-bar-outer" id="pos-bar-inner-${p.id}"></div>
         </div>
 
-        <div class="pos-stopp">
-          <span class="pos-lbl">Stopp</span>
-          ${pill(p.stopp_hard,     '−1R',    'hard')}
-          ${pill(p.stopp_066r,     '−0,66R', '')}
-          ${pill(p.stopp_033r,     '−0,33R', '')}
-          ${pill(p.stopp_breakeven,'BE',     'breakeven')}
-          ${eigen ? `<span class="stopp-pill current" title="nachgezogener Stopp">nachgezogen ${fmt(akt)} €</span>` : ''}
-          <span class="pos-trail">
-            <input type="number" class="trailing-input" data-id="${p.id}" step="0.01" placeholder="Nachziehen unter …" title="Stopp = dieser Wert −0,25 %. Wird mit dem aktuellen Kurs vorbelegt, z. B. auf das Tagestief ändern.">
-            <button class="btn btn-ghost btn-sm btn-calc-trailing" data-id="${p.id}">Vorschlag</button>
-          </span>
-        </div>
+        <div class="st-box" id="stopps-${p.id}">${stoppBlock(p)}</div>
         <div class="trailing-result" id="trailing-${p.id}"></div>
 
         ${tv.length ? `<div class="text-muted mt-8">Teilverkäufe: ${tv.map(t=>`${t.shares} × ${fmt(t.kurs)} € (${fmtDate(t.datum)})`).join(' · ')}</div>` : ''}
@@ -2605,147 +2702,26 @@ function renderPositions() {
       const kurs = parseFloat(document.querySelector(`.trailing-input[data-id="${id}"]`).value);
       if (!kurs) return showToast('Kurs eingeben', 'error');
       const pos = LS.get(KEY_POS).find(p => p.id === id);
-      const rps = (pos?.entry || 0) - (pos?.stopp_hard || 0);
-      const newStopp = parseFloat((kurs * 0.9975).toFixed(4));
+      const newStopp = +(kurs * 0.9975).toFixed(2);
       const container = document.getElementById(`trailing-${id}`);
-      const altStopp = pos ? (pos.stopp_aktuell || pos.stopp_hard) : 0;
+      const st = pos ? stoppsOf(pos) : [], altStopp = st.length ? st[st.length - 1].price : 0;
       container.innerHTML = newStopp <= altStopp
-        ? `<span class="text-muted">${fmt(newStopp)} € läge nicht über dem aktuellen Stopp ${fmt(altStopp)} €.</span>`
-        : `<button type="button" class="trailing-opt" data-id="${id}" data-val="${newStopp}">Stopp auf ${fmt(newStopp)} € setzen (−0,25%)</button>`;
+        ? `<span class="text-muted">${fmt(newStopp)} € läge nicht über dem ${st.length > 1 ? 'tiefsten' : 'aktuellen'} Stopp ${fmt(altStopp)} €.</span>`
+        : `<button type="button" class="trailing-opt" data-id="${id}" data-val="${newStopp}">${st.length > 1 ? 'Alle tieferen Stopps' : 'Stopp'} auf ${fmt(newStopp)} € setzen (−0,25%)</button>`;
       container.querySelectorAll('.trailing-opt').forEach(opt => {
-        opt.addEventListener('click', () => {
-          const newVal = parseFloat(opt.dataset.val);
-          const all = LS.get(KEY_POS);
-          const idx = all.findIndex(p => p.id === id);
-          if (idx >= 0) { all[idx].stopp_aktuell = newVal; LS.set(KEY_POS, all); saveToFirestore('positions', all[idx]); }
-          showToast('Stopp aktualisiert: ' + fmt(newVal) + ' €', 'success');
-          renderPositions();
-        });
+        opt.addEventListener('click', () => raiseStopps(id, +opt.dataset.val));
       });
     });
   });
 
-  // Stopp-Pillen klickbar
-  document.querySelectorAll('.stopp-pill[data-stopp-val]').forEach(pill => {
-    if (pill.classList.contains('current')) return;
-    pill.addEventListener('click', () => {
-      const id     = pill.dataset.id;
-      const newVal = parseFloat(pill.dataset.stoppVal);
-      const all    = LS.get(KEY_POS);
-      const idx    = all.findIndex(p => p.id === id);
-      if (idx >= 0) {
-        all[idx].stopp_aktuell = newVal;
-        LS.set(KEY_POS, all);
-        saveToFirestore('positions', all[idx]);
-      }
-      showToast('Stopp gesetzt: ' + fmt(newVal) + ' €', 'success');
-      renderPositions();
-    });
-  });
+  // Stopp-Zeilen
+  list.querySelectorAll('[data-st]').forEach(b => b.addEventListener('click', () => onStoppClick(b)));
+  list.querySelectorAll('.st-edit input').forEach(inp => inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); inp.closest('.st-row').querySelector(`[data-st="${e.key === 'Enter' ? 'save' : 'cancel'}"]`).click(); }
+  }));
 
-  // Teilverkauf
-  document.querySelectorAll('.btn-tv').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.id;
-      const p0 = LS.get(KEY_POS).find(p => p.id === id);
-      if (!p0) return;
-      const bestand = p0.aktien || 0;
-      document.getElementById('tv-title').textContent = `Teilverkauf · ${p0.ticker} (${bestand} Stk.)`;
-      document.getElementById('tv-hint').textContent = `Bestand ${bestand} Stück`;
-      document.getElementById('tv-datum').value = new Date().toISOString().split('T')[0];
-      document.getElementById('tv-shares').value = '';
-      document.getElementById('tv-shares').max   = bestand;
-      document.getElementById('tv-kurs').value   = '';
-      document.querySelectorAll('[data-tv-frac]').forEach(b => b.onclick = () => {
-        document.getElementById('tv-shares').value = Math.max(1, Math.round(bestand * +b.dataset.tvFrac));
-      });
-      openModal('modal-teilverkauf');
-      setTimeout(() => document.getElementById('tv-shares').focus(), 60);
-      document.getElementById('btn-tv-save').onclick = () => {
-        const shares = parseInt(document.getElementById('tv-shares').value);
-        const kurs   = parseFloat(document.getElementById('tv-kurs').value);
-        const datum  = document.getElementById('tv-datum').value;
-        if (!shares || !kurs) return showToast('Stück und Kurs eingeben', 'error');
-        if (shares < 1 || shares > bestand) return showToast(`Höchstens ${bestand} Stück, sonst „Schließen“ verwenden`, 'error');
-        const all = LS.get(KEY_POS);
-        const idx = all.findIndex(p => p.id === id);
-        if (idx < 0) return;
-        all[idx].teilverkäufe = [...(all[idx].teilverkäufe||[]), { shares, kurs, datum }];
-        all[idx].aktien = Math.max(0, all[idx].aktien - shares);
-        LS.set(KEY_POS, all);
-        saveToFirestore('positions', all[idx]);
-        showToast('Teilverkauf gespeichert', 'success');
-        closeModal('modal-teilverkauf');
-        renderPositions();
-      };
-    });
-  });
-
-  // Schließen
-  document.querySelectorAll('.btn-close').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.id;
-      const p0 = LS.get(KEY_POS).find(p => p.id === id);
-      if (!p0) return;
-      document.getElementById('cp-title').textContent = `Position schließen · ${p0.ticker} (${p0.aktien} Stk.)`;
-      document.getElementById('cp-datum').value    = new Date().toISOString().split('T')[0];
-      document.getElementById('cp-kurs').value     = '';
-      document.getElementById('cp-grund').value    = 'Stopp';
-      document.getElementById('cp-lernpunkt').value= '';
-      document.getElementById('cp-preview').innerHTML = '';
-      // Live-Vorschau: gleiche Rechnung wie beim Speichern unten
-      const vorschau = () => {
-        const k = parseFloat(document.getElementById('cp-kurs').value);
-        const el = document.getElementById('cp-preview');
-        if (!k) { el.innerHTML = ''; return; }
-        const rps = (p0.stopp_hard > 0 && p0.entry > p0.stopp_hard) ? p0.entry - p0.stopp_hard
-                  : p0.oneR > p0.entry ? p0.oneR - p0.entry : 0;
-        const abs = (k - p0.entry) * p0.aktien;
-        const r   = rps > 0 ? abs / (rps * p0.aktien) : null;
-        const ht  = tradingDaysBetween(p0.kaufdatum, document.getElementById('cp-datum').value);
-        const col = abs >= 0 ? 'var(--green)' : 'var(--red)';
-        el.innerHTML = `<span style="color:${col}">${abs >= 0 ? '+' : ''}${fmt(abs)} €`
-          + (r != null ? ` · ${r >= 0 ? '+' : ''}${fmt(r, 2)}R` : '') + `</span>`
-          + (ht != null ? ` <span class="c-muted">· ${ht} HT</span>` : '');
-      };
-      document.getElementById('cp-kurs').oninput  = vorschau;
-      document.getElementById('cp-datum').oninput = vorschau;
-      openModal('modal-close-pos');
-      setTimeout(() => document.getElementById('cp-kurs').focus(), 60);
-      document.getElementById('btn-cp-save').onclick = () => {
-        const exitKurs  = parseFloat(document.getElementById('cp-kurs').value);
-        const exitDatum = document.getElementById('cp-datum').value;
-        const exitGrund = document.getElementById('cp-grund').value;
-        const lernpunkt = document.getElementById('cp-lernpunkt').value;
-        if (!exitKurs) return showToast('Exit-Kurs eingeben', 'error');
-
-        const all = LS.get(KEY_POS);
-        const pos = all.find(p => p.id === id);
-        if (!pos) return;
-
-        const rps     = (pos.stopp_hard > 0 && pos.entry > pos.stopp_hard)
-                          ? pos.entry - pos.stopp_hard
-                          : pos.oneR > pos.entry ? pos.oneR - pos.entry : 0;
-        const pnlAbs  = +(((exitKurs - pos.entry) * pos.aktien).toFixed(2));
-        const pnlR    = rps > 0 ? +(pnlAbs / (rps * pos.aktien)).toFixed(3) : 0;
-        const hold    = tradingDaysBetween(pos.kaufdatum, exitDatum);
-
-        const trade = { ...pos, exit_datum: exitDatum, exit_kurs: exitKurs, exit_grund: exitGrund,
-          pnl_abs: pnlAbs, pnl_r: pnlR, haltedauer: hold, lernpunkt, status: 'closed' };
-
-        const trades = LS.get(KEY_TRADES);
-        trades.push(trade);
-        LS.set(KEY_TRADES, trades);
-        LS.set(KEY_POS, all.filter(p => p.id !== id));
-        saveToFirestore('trades', trade);
-        deleteFromFirestore('positions', id);
-
-        showToast(`${pos.ticker} geschlossen — ${pnlR >= 0 ? '+' : ''}${fmt(pnlR, 2)}R`, pnlR >= 0 ? 'success' : 'error');
-        closeModal('modal-close-pos');
-        renderPositions();
-      };
-    });
-  });
+  document.querySelectorAll('.btn-tv').forEach(btn => btn.addEventListener('click', () => openTeilverkauf(btn.dataset.id)));
+  document.querySelectorAll('.btn-close').forEach(btn => btn.addEventListener('click', () => openClosePos(btn.dataset.id)));
 
   // Position löschen
   document.querySelectorAll('.btn-del-pos').forEach(btn => {
@@ -2773,7 +2749,7 @@ function renderPositions() {
       if (trail && (!trail.dataset.edited)) trail.value = input.value;
       if (!pos || !kurs) {
         document.getElementById(`pos-pnl-${id}`).innerHTML = '';
-        document.getElementById(`kpnl-dist-${id}`).innerHTML = '';
+        document.querySelectorAll(`#stopps-${id} .st-dist`).forEach(e => { e.textContent = ''; });
         document.getElementById(`pos-bar-wrap-${id}`).style.display = 'none';
         return;
       }
@@ -2804,6 +2780,111 @@ function renderPositions() {
   });
 }
 
+// stopp: ausgeloeste Stopp-Zeile { qty, price } — belegt Stueck und Kurs vor
+function openTeilverkauf(id, stopp = null) {
+  const p0 = LS.get(KEY_POS).find(p => p.id === id);
+  if (!p0) return;
+  const bestand = p0.aktien || 0;
+  document.getElementById('tv-title').textContent = `Teilverkauf · ${p0.ticker} (${bestand} Stk.)`;
+  document.getElementById('tv-hint').textContent = `Bestand ${bestand} Stück` + (stopp ? ' · Kurs = Stopp-Preis, bitte auf den echten Ausführungskurs ändern' : '');
+  document.getElementById('tv-datum').value = new Date().toISOString().split('T')[0];
+  document.getElementById('tv-shares').value = stopp ? stopp.qty : '';
+  document.getElementById('tv-shares').max   = bestand;
+  document.getElementById('tv-kurs').value   = stopp ? stopp.price.toFixed(2) : '';
+  document.querySelectorAll('[data-tv-frac]').forEach(b => b.onclick = () => {
+    document.getElementById('tv-shares').value = Math.max(1, Math.round(bestand * +b.dataset.tvFrac));
+  });
+  openModal('modal-teilverkauf');
+  setTimeout(() => document.getElementById(stopp ? 'tv-kurs' : 'tv-shares').focus(), 60);
+  document.getElementById('btn-tv-save').onclick = () => {
+    const shares = parseInt(document.getElementById('tv-shares').value);
+    const kurs   = parseFloat(document.getElementById('tv-kurs').value);
+    const datum  = document.getElementById('tv-datum').value;
+    if (!shares || !kurs) return showToast('Stück und Kurs eingeben', 'error');
+    if (shares < 1 || shares > bestand) return showToast(`Höchstens ${bestand} Stück, sonst „Schließen“ verwenden`, 'error');
+    const all = LS.get(KEY_POS);
+    const idx = all.findIndex(p => p.id === id);
+    if (idx < 0) return;
+    all[idx].teilverkäufe = [...(all[idx].teilverkäufe||[]), { shares, kurs, datum }];
+    // Stopp-Zeilen mitfuehren: die ausgeloeste Zeile, bei nur einem Stopp dieser. Sonst warnt die Karte,
+    // denn welcher Stopp in TWS wegfaellt, weiss nur Daniel.
+    const st = stoppsOf(all[idx]);
+    const zeile = stopp ? st.find(x => x.qty === stopp.qty && Math.abs(x.price - stopp.price) < 0.0001) : st.length === 1 ? st[0] : null;
+    all[idx].aktien = Math.max(0, all[idx].aktien - shares);
+    if (zeile) zeile.qty = Math.max(0, zeile.qty - shares);
+    if (zeile || all[idx].stopps) setStopps(all[idx], st);
+    STOPP_EDIT.id = null;
+    LS.set(KEY_POS, all);
+    saveToFirestore('positions', all[idx]);
+    showToast('Teilverkauf gespeichert', 'success');
+    closeModal('modal-teilverkauf');
+    renderPositions();
+  };
+}
+
+function openClosePos(id, stopp = null) {
+  const p0 = LS.get(KEY_POS).find(p => p.id === id);
+  if (!p0) return;
+  document.getElementById('cp-title').textContent = `Position schließen · ${p0.ticker} (${p0.aktien} Stk.)`;
+  document.getElementById('cp-datum').value    = new Date().toISOString().split('T')[0];
+  document.getElementById('cp-kurs').value     = stopp ? stopp.price.toFixed(2) : '';
+  document.getElementById('cp-grund').value    = stopp && stopp.price > p0.entry ? 'Trailing' : 'Stopp';
+  document.getElementById('cp-lernpunkt').value= '';
+  document.getElementById('cp-preview').innerHTML = '';
+  // Live-Vorschau: gleiche Rechnung wie beim Speichern unten
+  const vorschau = () => {
+    const k = parseFloat(document.getElementById('cp-kurs').value);
+    const el = document.getElementById('cp-preview');
+    if (!k) { el.innerHTML = ''; return; }
+    const rps = (p0.stopp_hard > 0 && p0.entry > p0.stopp_hard) ? p0.entry - p0.stopp_hard
+              : p0.oneR > p0.entry ? p0.oneR - p0.entry : 0;
+    const abs = (k - p0.entry) * p0.aktien;
+    const r   = rps > 0 ? abs / (rps * p0.aktien) : null;
+    const ht  = tradingDaysBetween(p0.kaufdatum, document.getElementById('cp-datum').value);
+    const col = abs >= 0 ? 'var(--green)' : 'var(--red)';
+    el.innerHTML = `<span style="color:${col}">${abs >= 0 ? '+' : ''}${fmt(abs)} €`
+      + (r != null ? ` · ${r >= 0 ? '+' : ''}${fmt(r, 2)}R` : '') + `</span>`
+      + (ht != null ? ` <span class="c-muted">· ${ht} HT</span>` : '');
+  };
+  document.getElementById('cp-kurs').oninput  = vorschau;
+  document.getElementById('cp-datum').oninput = vorschau;
+  vorschau();
+  openModal('modal-close-pos');
+  setTimeout(() => document.getElementById('cp-kurs').focus(), 60);
+  document.getElementById('btn-cp-save').onclick = () => {
+    const exitKurs  = parseFloat(document.getElementById('cp-kurs').value);
+    const exitDatum = document.getElementById('cp-datum').value;
+    const exitGrund = document.getElementById('cp-grund').value;
+    const lernpunkt = document.getElementById('cp-lernpunkt').value;
+    if (!exitKurs) return showToast('Exit-Kurs eingeben', 'error');
+
+    const all = LS.get(KEY_POS);
+    const pos = all.find(p => p.id === id);
+    if (!pos) return;
+
+    const rps     = (pos.stopp_hard > 0 && pos.entry > pos.stopp_hard)
+                      ? pos.entry - pos.stopp_hard
+                      : pos.oneR > pos.entry ? pos.oneR - pos.entry : 0;
+    const pnlAbs  = +(((exitKurs - pos.entry) * pos.aktien).toFixed(2));
+    const pnlR    = rps > 0 ? +(pnlAbs / (rps * pos.aktien)).toFixed(3) : 0;
+    const hold    = tradingDaysBetween(pos.kaufdatum, exitDatum);
+
+    const trade = { ...pos, exit_datum: exitDatum, exit_kurs: exitKurs, exit_grund: exitGrund,
+      pnl_abs: pnlAbs, pnl_r: pnlR, haltedauer: hold, lernpunkt, status: 'closed' };
+
+    const trades = LS.get(KEY_TRADES);
+    trades.push(trade);
+    LS.set(KEY_TRADES, trades);
+    LS.set(KEY_POS, all.filter(p => p.id !== id));
+    saveToFirestore('trades', trade);
+    deleteFromFirestore('positions', id);
+
+    showToast(`${pos.ticker} geschlossen — ${pnlR >= 0 ? '+' : ''}${fmt(pnlR, 2)}R`, pnlR >= 0 ? 'success' : 'error');
+    closeModal('modal-close-pos');
+    renderPositions();
+  };
+}
+
 function updateKursDisplay(pos, kurs) {
   const rps = (pos.entry || 0) - (pos.stopp_hard || 0);
   const aktien = pos.aktien || 0;
@@ -2818,11 +2899,12 @@ function updateKursDisplay(pos, kurs) {
     `<div style="color:${col}" class="pos-pnl-r">${sg(pnlR)}${fmt(pnlR, 2)}R</div>`
     + `<div style="color:${col}" class="pos-pnl-sub">${sg(pnlAbs)}${fmt(pnlAbs)} € · ${sg(pnlPct)}${fmt(pnlPct, 2)}%</div>`;
 
-  // Abstand zum AKTUELLEN Stopp (vorher zum harten Stopp, obwohl „Abstand Stopp“ dastand)
-  const sAkt = pos.stopp_aktuell || pos.stopp_hard || 0;
-  const dAkt = kurs - sAkt, dAktPct = kurs > 0 ? dAkt / kurs * 100 : 0;
-  const distEl = document.getElementById(`kpnl-dist-${pos.id}`);
-  distEl.innerHTML = `<span class="pos-lbl">Abstand zum Stopp</span> <span style="color:${dAkt > 0 ? 'var(--text)' : 'var(--red)'}">${fmt(dAkt)} € (${fmt(Math.abs(dAktPct), 1)}%)</span>`;
+  // Abstand je Stopp-Zeile
+  document.querySelectorAll(`#stopps-${pos.id} .st-dist`).forEach(e => {
+    const d = kurs - +e.dataset.stopp;
+    e.textContent = d > 0 ? `${fmt(d)} € weg (${fmt(d / kurs * 100, 1)}%)` : `Kurs ${fmt(-d)} € darunter`;
+    e.style.color = d > 0 ? '' : 'var(--red)';
+  });
 
   const barWrap = document.getElementById(`pos-bar-wrap-${pos.id}`);
   if (rps <= 0) { barWrap.style.display = 'none'; return; }
@@ -2928,7 +3010,7 @@ function tradeDetail(t) {
   const f = [
     ['Trigger', eur(t.entry_trigger)],
     ['Hard-Stopp', eur(t.stopp_hard)],
-    ['Letzter Stopp', eur(t.stopp_aktuell)],
+    [t.stopps?.length > 1 ? 'Letzte Stopps' : 'Letzter Stopp', t.stopps?.length > 1 ? t.stopps.map(x => `${x.qty}× ${eur(x.price)}`).join(' · ') : eur(t.stopp_aktuell)],
     ['Risiko / ATR', t.risk_atr ? fmt(t.risk_atr, 2) + '×' : '—'],
     ['ATR %', t.atr_pct ? fmt(t.atr_pct, 2) + ' %' : '—'],
     ['Edges', t.edge_count != null ? t.edge_count + (t.edge_multi > 1 ? ' · 125 %' : '') : '—'],
