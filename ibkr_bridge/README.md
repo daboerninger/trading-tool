@@ -4,6 +4,9 @@ Legt die Order aus dem Rechner („An TWS senden") in **TWS** als Bracket-Order 
 Kauf STP LMT (DAY) + angehängter Stopp STP (GTC). **transmit=False** — die Order
 erscheint im TWS-Orderfenster, geht aber erst an die Börse, wenn du dort „Übermitteln" klickst.
 
+**Prüfbericht mit offenen Befunden und Checkliste für den ersten Live-Kauf:**
+`../../research/ibkr_bruecke_pruefung_2026-12-25.md` (vor Änderungen an der Brücke lesen).
+
 ## Einmalig in TWS
 Datei → Globale Konfiguration → API → Einstellungen:
 - ActiveX- und Socket-Clients aktivieren ✅
