@@ -2415,7 +2415,7 @@ function renderOrder() {
 }
 
 async function sendOrderFenster() {
-  const k = odKandidat(), r = OD.plan;
+  const k = odKandidat(), r = OD.plan, eingebettet = odEmbedded();   // Stand beim Klick
   if (!k || OD.busy || !r?.ready || OD.grund) return;
   OD.busy = true; renderOrder();
   try {
@@ -2453,7 +2453,12 @@ async function sendOrderFenster() {
       peers: document.getElementById('od-peers').checked, qqq_run: document.getElementById('od-run').checked,
       ext: n4(r.ext), ext_sun: n4(r.ext_sun), atr_abs: n4(r.atrAbs), risk_eur: n4(r.shares * r.rps) }),
       ...(weg === 'gap' ? { tag: orderTag(), premarket: odNum('od-p'), faktor: r.faktor } : {}) });
-    if (odSma() > 0) updateKandidat(id, x => { x.sma50 = odSma(); });
+    // Karte aus dem Rechner mitnehmen, auch wenn der Kandidat nicht gespeichert wurde. Ein leeres Feld
+    // loescht nur beim Bearbeiten, nicht wenn zum Ticker schon ein anderer Kandidat mit Karte da war.
+    if (odSma() > 0 || eingebettet) updateKandidat(id, x => {
+      if (odSma() > 0) x.sma50 = odSma();
+      if (eingebettet && (k.karte || k.id === id)) x.karte = k.karte || null;
+    });
     showToast(`${j.mode}: ${j.text} — in TWS prüfen und übermitteln`, 'success');
     OD.key = null;
     if (!odEmbedded()) closeModal('modal-order');
