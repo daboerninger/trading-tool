@@ -100,6 +100,9 @@
     .check-box svg { display: none; }
     .edge-check.checked .check-box svg { display: block; }
     .edge-check span { font-size: var(--fs-base); color: var(--text-dim); }
+    .edge-beleg { display: block; font-size: var(--fs-sm); color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
+    .edge-beleg:empty { display: none; }
+    .edge-spaet { font-size: var(--fs-base); color: var(--text-dim); margin-bottom: 12px; }
     .edge-check.checked span { color: var(--text); }
     /* Gruppen-Ueberschriften: Kriterien 1-4 messen die Aktie, 5-7 das Tape (Befund 21.8.2026) */
     .edge-group-label { grid-column: 1 / -1; font-size: var(--fs-sm); font-weight: 600; letter-spacing: .04em;
@@ -1057,10 +1060,11 @@ const EDGE_CRITERIA = [
 // messen: ein 7/7 ist nur in einem starken Tape ueberhaupt druckbar. Die Aufteilung macht
 // das sichtbar — "5/7" kann 4+1 (starke Aktie, schwaches Tape) oder 2+3 sein.
 const EDGE_SPLIT = 4;
-// Seit 26.12.2026 (rules v1.9) ohne Schwelle: Edges sind ein freiwilliges Journal-Merkmal,
-// Kauf und Groesse folgen aus der Karte (/setupanalyse) und der Zyklus-Phase.
+// Seit 27.12.2026 (rules v2.0) wieder Daniels Checkliste: Die Karte liefert je Edge einen Beleg (karte.edges,
+// karte.belege, gleiche Reihenfolge), abgehakt wird von Hand. Keine Summe in der Anzeige, keine Wirkung auf
+// Kauf und Groesse. `edge_count` wird weiter gespeichert, damit alte Auswertungen lesbar bleiben.
 
-let calcState = { edgeCount: 0, edgeStock: 0, edgeMarket: 0, ticker: '', limit: 0, stopp: 0, shares: 0, riskEur: 0,
+let calcState = { edgeCount: 0, ticker: '', limit: 0, stopp: 0, shares: 0, riskEur: 0,
   entry: 0, lod: 0, riskPerShare: 0, posSize: 0, oneR: 0, fomo: false, depot: 0, riskStufe: 0.25,
   edgeMulti: 1, multiGrund: '' };
 
@@ -1095,7 +1099,7 @@ function initCalc() {
             <div class="grid-3 mt-12">
               <div class="field"><label>Depot (€)</label><input type="number" id="c-depot" placeholder="50000"></div>
               <div class="field"><label>Risiko-Stufe</label>
-                <select id="c-risk"><option value="0.25" selected>0,25% (Pilot)</option><option value="0.5">0,50% (Standard)</option><option value="0.75">0,75%</option></select>
+                <select id="c-risk"><option value="0.25" selected>0,25% (Pilot)</option><option value="0.5">0,50% (ausgesetzt)</option><option value="0.75">0,75% (ausgesetzt)</option></select>
               </div>
               <div class="field"><label>Max. Position (% Depot)</label><input type="number" id="c-poscap" value="25" step="1" min="1" max="100"></div>
             </div>
@@ -1137,8 +1141,8 @@ function initCalc() {
         </div>
 
         <div class="card calc-section">
-          <details class="calc-settings" id="c-edges" style="margin-top:0">
-          <summary><span>Edges (freiwillig, ohne Wirkung auf Kauf und Größe) · <strong id="edge-display">0</strong>/7</span> <span class="calc-edit-link">ansehen</span></summary>
+          <details class="calc-settings" id="c-edges" style="margin-top:0" open>
+          <summary><span>Edges — deine Checkliste (ohne Wirkung auf Kauf und Größe)</span> <span class="calc-edit-link">auf/zu</span></summary>
           <div class="edge-grid mt-12" id="edge-grid">
             ${EDGE_CRITERIA.map((c,i) => `
               ${i === 0 ? '<div class="edge-group-label">Die Aktie</div>' : ''}
@@ -1146,12 +1150,12 @@ function initCalc() {
               <label class="edge-check" data-idx="${i}">
                 <input type="checkbox">
                 <div class="check-box"><svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-                <span>${c}</span>
+                <span>${c}<small class="edge-beleg" data-beleg="${i}"></small></span>
               </label>`).join('')}
           </div>
+          <div class="edge-spaet" id="edge-spaet" hidden></div>
           <div class="flex items-center gap-8" style="flex-wrap:wrap">
-            <span class="text-muted" style="font-size:var(--fs-base)">Aktie <strong id="edge-split-stock">0</strong>/4 · Tape <strong id="edge-split-market">0</strong>/3</span>
-            <span class="text-muted" style="margin-left:16px">Multiplikator:</span>
+            <span class="text-muted">Multiplikator:</span>
             <select class="w-auto" id="c-edge-multi">
               <option value="0.5">50% (Altbestand)</option>
               <option value="1" selected>100% (Standard)</option>
@@ -1162,7 +1166,7 @@ function initCalc() {
             <input type="text" id="c-multi-grund" class="w-full"
               placeholder="Warum überwiegt die Überzeugung hier den Standard?">
             <div class="text-muted" style="font-size:var(--fs-sm);margin-top:4px">
-              125 % folgt nicht mehr aus dem Edge-Count. Wer aufstockt, notiert den Grund
+              125 % folgt nicht aus den Edges. Wer aufstockt, notiert den Grund
               <strong>vorher</strong> — sonst gilt der Standard.
             </div>
           </div>
@@ -1171,12 +1175,9 @@ function initCalc() {
 
         <div class="card calc-section">
           <div class="card-title">Karte aus /setupanalyse</div>
-          <div class="grid-3">
+          <div class="grid-2">
             <div class="field"><label>Entscheidung</label>
               <select id="c-karte"><option value="" selected>— keine Karte</option><option value="KAUFBAR">KAUFBAR</option><option value="WARTEN">WARTEN</option><option value="NEIN">NEIN</option></select>
-            </div>
-            <div class="field"><label>Chartpunkte</label>
-              <select id="c-karte-chart"><option value="" selected>—</option>${[4,3,2,1,0].map(n => `<option value="${n}">${n} von 4</option>`).join('')}</select>
             </div>
             <div class="field"><label title="Rang des Korbs gegen alle Körbe, ohne den Titel selbst gerechnet">Sub-Theme-Rang (z.B. 5/32)</label>
               <input type="text" id="c-karte-rang" placeholder="kein Korb"></div>
@@ -1313,8 +1314,8 @@ function initCalc() {
 
   // Karte: Checks sofort nachziehen. Ein neuer Titel erbt nichts vom zuvor geladenen Kandidaten.
   calcState.karte = null;
-  ['c-karte','c-karte-chart','c-karte-rang','c-karte-grund'].forEach(id =>
-    document.getElementById(id).addEventListener('input', recalc));
+  ['c-karte','c-karte-rang','c-karte-grund','c-ticker'].forEach(id =>
+    document.getElementById(id).addEventListener('input', () => { recalc(); refreshBelege(); }));
   document.getElementById('calc-mbar').addEventListener('click', () =>
     document.querySelector('#tab-calc .result-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 
@@ -1342,16 +1343,18 @@ function setEntryMode(mode, byUser) {
   }
 }
 
-// Karte aus /setupanalyse (26.12.2026, rules v1.9 setup_entscheidung): ersetzt am Kandidaten
-// Claude-Grad und Edge-Schwelle. Gespeichert als `karte` = { ent, chart, rang, n, top, grund, bar }.
+// Karte aus /setupanalyse (rules v2.0 setup_entscheidung). Gespeichert als `karte` =
+// { ent, edges, belege, spaet, rang, n, top, grund, bar }. Karten vor dem 27.12.2026 haben statt der Belege `chart`
+// (alte Chartpunkte): bleibt gespeichert, wird nicht mehr angezeigt. Belege gelten nur fuer den geladenen Ticker.
 // `top` (oberstes Viertel) kommt aus lage.py; von Hand eingetragen wird es aus dem Rang gerechnet.
+const karteAlt = () => calcState.karte && calcState.karteTicker === document.getElementById('c-ticker')?.value.trim().toUpperCase() ? calcState.karte : null;
 function readKarte() {
   const v = id => document.getElementById(id)?.value.trim() || '';
   const ent = v('c-karte');
   if (!ent) return null;
-  const m = v('c-karte-rang').match(/^(\d+)\s*\/\s*(\d+)$/), alt = calcState.karte;
-  const rang = m ? +m[1] : null, n = m ? +m[2] : null, chart = v('c-karte-chart');
-  return { ent, chart: chart === '' ? null : +chart, rang, n,
+  const m = v('c-karte-rang').match(/^(\d+)\s*\/\s*(\d+)$/), alt = karteAlt();
+  const rang = m ? +m[1] : null, n = m ? +m[2] : null;
+  return { ent, ...(alt?.chart != null ? { chart: alt.chart } : {}), ...(alt?.edges ? { edges: alt.edges, belege: alt.belege || [], spaet: alt.spaet || '' } : {}), rang, n,
     top: rang == null ? false : alt && alt.rang === rang && alt.n === n ? !!alt.top : (n - rang + 1) / n >= 0.75,
     grund: v('c-karte-grund'), bar: alt?.bar || null };
 }
@@ -1362,25 +1365,33 @@ function karteBadge(k) {
 }
 function karteTxt(k) {
   if (!k?.ent) return '';
-  return `${k.chart != null ? `Chart ${k.chart}/4` : 'Chart —'} · ${k.rang ? `Korb ${k.rang}/${k.n}${k.top ? ' ⭐' : ''}` : 'kein Korb'}`;
+  return k.rang ? `Korb ${k.rang}/${k.n}${k.top ? ' ⭐' : ''}` : 'kein Korb';
+}
+// Belege der Karte unter die Edges schreiben. Ohne Karte mit Belegen bleibt die Liste leer.
+const BELEG_CLS = { ja: 'c-green', nein: 'c-red' };
+function refreshBelege() {
+  const k = readKarte();
+  document.querySelectorAll('#edge-grid .edge-beleg').forEach((el, i) => {
+    const v = k?.edges?.[i];
+    el.innerHTML = v ? `<b class="${BELEG_CLS[v] || ''}">Karte: ${escHtml(v)}</b> · ${escHtml(k.belege?.[i] || '')}` : '';
+  });
+  const sp = document.getElementById('edge-spaet');
+  if (sp) { sp.hidden = !k?.spaet; sp.innerHTML = k?.spaet ? `<b>Bin ich zu spät?</b> ${escHtml(k.spaet)}` : ''; }
+}
+// Angehakte Edges beim Namen nennen statt zaehlen. Alt-Trades kennen nur die Anzahl.
+function edgesTxt(t) {
+  if (!Array.isArray(t.edges)) return t.edge_count != null ? `${t.edge_count} angehakt (Auswahl nicht gespeichert)` : '—';
+  const kurz = i => EDGE_CRITERIA[i].split(' — ')[0], ja = EDGE_CRITERIA.map((_, i) => i).filter(i => t.edges[i]);
+  const anders = (t.karte?.edges || []).map((v, i) => (v === 'ja' && !t.edges[i]) || (v === 'nein' && t.edges[i]) ? kurz(i) : '').filter(Boolean);
+  return (ja.length ? ja.map(kurz).join(' · ') : 'keiner angehakt') + (ja.length && anders.length ? ` — anders als die Karte: ${anders.join(', ')}` : '');
 }
 
-// Zaehlt die angehakten Kriterien, teilt sie in Aktie/Tape und aktualisiert die Anzeige.
+// Merkt sich die Anzahl der angehakten Kriterien (nur gespeichert, nicht angezeigt).
 // Modul-Scope, damit loadKandidatIntoCalc() sie nach dem Setzen der Boxen ebenfalls ruft.
 function refreshEdgeUi() {
   const boxes = [...document.querySelectorAll('#edge-grid .edge-check')];
   const checked = boxes.filter(l => l.querySelector('input')?.checked);
-  const stock  = checked.filter(l => +l.dataset.idx <  EDGE_SPLIT).length;
-  const market = checked.filter(l => +l.dataset.idx >= EDGE_SPLIT).length;
-
-  calcState.edgeCount  = checked.length;
-  calcState.edgeStock  = stock;
-  calcState.edgeMarket = market;
-
-  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  set('edge-display', checked.length);
-  set('edge-split-stock', stock);
-  set('edge-split-market', market);
+  calcState.edgeCount = checked.length;
 }
 
 // Schaltet die Rechner-Oberflaeche zwischen "neuen Kandidaten anlegen" und "bestehenden
@@ -1510,8 +1521,8 @@ function loadKandidatIntoCalc(k) {
   set('c-fund',  k.fundamentals || '');
   set('c-setup-notiz',   k.setup_notiz || '');
   calcState.karte = k.karte || null;
+  calcState.karteTicker = (k.ticker || '').toUpperCase();
   set('c-karte',       k.karte?.ent || '');
-  set('c-karte-chart', k.karte?.chart ?? '');
   set('c-karte-rang',  k.karte?.rang ? `${k.karte.rang}/${k.karte.n}` : '');
   set('c-karte-grund', k.karte?.grund || '');
   set('c-fomo',  k.fomo ? 'true' : 'false');
@@ -1545,8 +1556,7 @@ function loadKandidatIntoCalc(k) {
   });
   refreshEdgeUi();
   set('c-multi-grund', k.edge_multi_grund || '');
-  // Abweichender Multiplikator darf nicht unsichtbar wirken
-  document.getElementById('c-edges').open = (multi || 1) !== 1;
+  refreshBelege();
 
   const hint = document.getElementById('calc-edit-hint');
   if (hint) {
@@ -1657,7 +1667,7 @@ function recalc() {
     { pass: edgeMulti === 1, warn: true, label: `Multiplikator ${fmt(edgeMulti * 100, 0)} %` },
     ...(atr > 0 ? [{ pass: atr >= 2, warn: atr >= 1 && atr < 2, label: `ATR% ≥ 2% (${fmt(atr,2)}%)` }] : []),
     { pass: ext.ok === true, idle: ext.ok == null, label: ext.txt },
-    { pass: riskStufe <= 0.5, warn: riskStufe === 0.75, label: `Risiko-Stufe angemessen (${fmt(riskStufe,2)}%)` },
+    { pass: riskStufe <= 0.25, warn: true, label: riskStufe <= 0.25 ? 'Risiko-Stufe Pilot (0,25%)' : `Risiko-Stufe ${fmt(riskStufe,2)}% — derzeit nur Pilot 0,25%, größere Stufen sind ausgesetzt` },
   ];
 
   checks.forEach((c, i) => { if (leer && i < 5 && !c.pass) c.idle = true; });
@@ -2208,7 +2218,7 @@ function orderPlan(k, weg, inp, env) {
   };
   const checks = [];
   const add = (ok, txt) => checks.push({ st: ok == null ? 'warn' : ok ? 'pass' : 'fail', txt });
-  // rules v1.9: Risk/ATR (ATR% ÷ Stopp-Distanz%) unter 1 sperrt, 5 % Distanz ist nur ein Richtwert.
+  // rules v2.0: Risk/ATR (ATR% ÷ Stopp-Distanz%) unter 1 sperrt, 5 % Distanz ist nur ein Richtwert.
   const addStopp = () => {
     if (!(r.rps > 0 && r.limit > 0)) return;
     const pct = r.rps / r.limit * 100, ra = k.atr_pct > 0 ? k.atr_pct / pct : 0;
@@ -3014,7 +3024,8 @@ function tradeDetail(t) {
     ['Risiko / ATR', t.risk_atr ? fmt(t.risk_atr, 2) + '×' : '—'],
     ['ATR %', t.atr_pct ? fmt(t.atr_pct, 2) + ' %' : '—'],
     ['Karte', t.karte ? `${escHtml(t.karte.ent)} · ${karteTxt(t.karte)}${t.karte.grund ? ' · ' + escHtml(t.karte.grund) : ''}` : '—'],
-    ['Edges', t.edge_count != null ? t.edge_count + (t.edge_multi > 1 ? ' · 125 %' : '') : '—'],
+    ['Edges', edgesTxt(t) + (t.edge_multi > 1 ? ' · 125 %' : '')],
+    ...(t.karte?.spaet ? [['Zu spät?', escHtml(t.karte.spaet)]] : []),
     ['Modus', t.modus || '—'],
     ['Entry-Methode', t.entry_methode === '10min' ? '10-Min-Bar' : t.entry_methode === 'gap' ? 'Gap-Open' : t.entry_methode === 'tages' ? 'Tages-Bar' : '—'],
     ['Theme', escHtml(t.theme) || '—'],
@@ -3217,7 +3228,7 @@ function exportCSV(data, type) {
     headers = ['Ticker','Kaufdatum','Exit-Datum','Tage','Entry','Exit-Kurs','Aktien','P&L EUR','P&L R','Grund','Setup','Lernpunkt','Karte'];
     rows = data.map(t => [t.ticker, fmtDate(t.kaufdatum), fmtDate(t.exit_datum), t.haltedauer||'',
       (t.entry||0).toFixed(2), (t.exit_kurs||0).toFixed(2), t.aktien||'',
-      (t.pnl_abs||0).toFixed(2), (t.pnl_r||0).toFixed(3), t.exit_grund||'', t.setup_grad||'', (t.lernpunkt||'').replace(/"/g,'""'), t.karte ? `${t.karte.ent} ${t.karte.chart ?? '-'}/4` : '']);
+      (t.pnl_abs||0).toFixed(2), (t.pnl_r||0).toFixed(3), t.exit_grund||'', t.setup_grad||'', (t.lernpunkt||'').replace(/"/g,'""'), t.karte ? `${t.karte.ent} · ${karteTxt(t.karte)}` : '']);
   } else {
     headers = ['Ticker','Datum','Entry geplant','FOMO','Grund','+5T','+10T','Richtig'];
     rows = data.map(p => [p.ticker, fmtDate(p.datum), p.geplanter_entry ? (p.geplanter_entry).toFixed(2) : '',
@@ -3335,10 +3346,10 @@ function renderStats() {
   if (last5.length >= 3) {
     const a5 = last5.reduce((s,t)=>s+(t.pnl_r||0),0)/last5.length;
     const w5 = last5.filter(t=>(t.pnl_r||0)>0).length/last5.length;
-    // 26.12.2026 (rules v1.9): Die Serie darf nur bremsen. Erhoeht wird allein ueber die Karte (0,50 % in Phase 3).
-    const [rec,col,exp] = a5>=0.5&&w5>=0.6 ? ['laut Karte','var(--green)','Starke Serie — 0,25 % oder 0,50 % aus der Karte, nicht mehr']
-      : a5<-0.3||w5<0.35 ? ['0,25%','var(--red)','Schwache Serie — Risiko reduzieren']
-      : ['laut Karte','var(--amber)','Neutral — 0,25 % oder 0,50 % aus der Karte übernehmen'];
+    // 26.12.2026 (rules v1.9): Die Serie darf nur bremsen. Seit v2.0 gibt die Karte nur Pilot 0,25 % vor.
+    const [rec,col,exp] = a5>=0.5&&w5>=0.6 ? ['0,25%','var(--green)','Starke Serie — trotzdem nicht erhöhen, es gilt Pilot 0,25 %']
+      : a5<-0.3||w5<0.35 ? ['0,25%','var(--red)','Schwache Serie — mehr als 0,25 % kommt nicht infrage']
+      : ['0,25%','var(--amber)','Neutral — Pilot 0,25 % aus der Karte übernehmen'];
     rRec.innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
       <span style="font-family:'DM Mono',monospace;font-size:var(--fs-2xl);color:${col}">${rec}</span>
       <span class="text-muted">${exp}</span></div>
