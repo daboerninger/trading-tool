@@ -3,9 +3,10 @@
     "zweck": "Sub-Theme-Koerbe fuer den Reiter Themes im Trading Tool — Messobjekte, KEINE Kandidaten. Welche Aktien analysiert werden, entscheidet Daniel.",
     "quelle": "Kuratiert 04.12.2026 (Claude, Wissensstand ~Mitte 2026), unabhaengig von Daniels Research-Peer-Gruppen (Entscheid 14.11.: kein Peer-Median aus eigener Auswahl).",
     "rueckschau": "Jeder Korb traegt 'seit'. Werte VOR diesem Datum sind rueckschauverzerrt (Mitglieder mit heutigem Wissen gewaehlt) und werden im Output so markiert.",
-    "ausgeschlossen": "GSAT (Amazon-Deal), IRDM (Rocket-Lab-Deal), SATS (SpaceX-Proxy), CYBR (PANW-Uebernahme), MTSR (Pfizer) — Deal-Kurse sehen wie perfekte Struktur aus. · VRNS (Proofpoint 49,75 $, Abschluss H1 2027) · TERN (Merck, abgeschlossen 5/2026)",
+    "ausgeschlossen": "GSAT (Amazon-Deal), IRDM (Rocket-Lab-Deal), SATS (SpaceX-Proxy), CYBR (PANW-Uebernahme), MTSR (Pfizer) — Deal-Kurse sehen wie perfekte Struktur aus. · VRNS (Proofpoint 49,75 $, Abschluss H1 2027) · TERN (Merck, abgeschlossen 5/2026) · ZIM (Hapag-Lloyd 35 $) · KNTK (Targa) · U (Berichte ueber Gespraeche mit Silver Lake/PIF, unbestaetigt)",
     "pflege": "Korb aendern = neues 'seit' setzen. Ticker in Yahoo-Schreibweise.",
-    "umbenannt": "04.12.2026: LC→HAPN (Happen, seit 22.6.2026), PSTG→P (Everpure, seit 17.4.2026), WKEY→WQEY (WISeQey, 0,5 Aktie je ADS, seit 5.10.2026)"
+    "umbenannt": "04.12.2026: LC→HAPN (Happen, seit 22.6.2026), PSTG→P (Everpure, seit 17.4.2026), WKEY→WQEY (WISeQey, 0,5 Aktie je ADS, seit 5.10.2026)",
+    "ergaenzt": "29.12.2026: sechs Koerbe aus den Deepvue-Themen, Auswahl siehe research/reviews/2026-12-29_koerbe_vorschlag.md"
   },
   "themes": {
     "Quantum": {
@@ -341,6 +342,32 @@
           "OSCR",
           "TEM"
         ]
+      },
+      "Diagnostik": {
+        "seit": "2026-12-29",
+        "t": [
+          "GH",
+          "DGX",
+          "GRAL",
+          "BLLN",
+          "CAI",
+          "VCYT",
+          "ADPT",
+          "WGS"
+        ]
+      },
+      "Life-Science-Tools": {
+        "seit": "2026-12-29",
+        "t": [
+          "WAT",
+          "IQV",
+          "ILMN",
+          "ICLR",
+          "RVTY",
+          "MEDP",
+          "TXG",
+          "AVTR"
+        ]
       }
     },
     "Rohstoffe": {
@@ -364,6 +391,32 @@
           "HBM",
           "ERO"
         ]
+      },
+      "Stahl": {
+        "seit": "2026-12-29",
+        "t": [
+          "NUE",
+          "STLD",
+          "CLF",
+          "RS",
+          "MT",
+          "GGB",
+          "CMC",
+          "TX"
+        ]
+      },
+      "Gold & Silber": {
+        "seit": "2026-12-29",
+        "t": [
+          "HL",
+          "CDE",
+          "AEM",
+          "AU",
+          "WPM",
+          "AG",
+          "RGLD",
+          "KGC"
+        ]
       }
     },
     "Robotik & Autonomie": {
@@ -384,6 +437,34 @@
           "AEVA",
           "INVZ",
           "MBLY"
+        ]
+      }
+    },
+    "Öl & Schifffahrt": {
+      "Ölservice": {
+        "seit": "2026-12-29",
+        "t": [
+          "SLB",
+          "HAL",
+          "RIG",
+          "FTI",
+          "NOV",
+          "PTEN",
+          "WFRD",
+          "TS"
+        ]
+      },
+      "Tanker & Shipping": {
+        "seit": "2026-12-29",
+        "t": [
+          "FRO",
+          "DHT",
+          "KEX",
+          "STNG",
+          "ECO",
+          "NAT",
+          "TRMD",
+          "SBLK"
         ]
       }
     }
