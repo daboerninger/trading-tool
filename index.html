@@ -2535,13 +2535,23 @@ function initPositions() {
 // Stopps je Block (26.12.2026): p.stopps = [{ qty, price }], engster zuerst. Fehlt das Feld
 // (aeltere Positionen, Kauf ohne Aufteilung), gilt ein Stopp ueber alles. stopp_aktuell ist immer der
 // tiefste offene Stopp. Setzt /trail nur stopp_aktuell hoeher, ziehen alle tieferen Bloecke mit.
+// Stopps auf demselben Kurs sind EINE Zeile mit summierter Stueckzahl (29.12.2026), auch wenn in TWS
+// mehrere Orders liegen.
+function mergeStopps(stopps) {
+  const out = [];
+  for (const x of [...stopps].sort((a, b) => b.price - a.price)) {
+    const l = out[out.length - 1];
+    if (l && Math.abs(l.price - x.price) < 0.005) l.qty += x.qty; else out.push({ qty: x.qty, price: x.price });
+  }
+  return out;
+}
 function stoppsOf(p) {
   const akt = p.stopp_aktuell || p.stopp_hard || 0;
   if (!Array.isArray(p.stopps) || !p.stopps.length) return [{ qty: p.aktien || 0, price: akt }];
-  return p.stopps.map(x => ({ qty: x.qty, price: Math.max(x.price, akt) })).sort((a, b) => b.price - a.price);
+  return mergeStopps(p.stopps.map(x => ({ qty: x.qty, price: Math.max(x.price, akt) })));
 }
 function setStopps(p, stopps) {
-  p.stopps = stopps.filter(x => x.qty > 0 && x.price > 0).sort((a, b) => b.price - a.price);
+  p.stopps = mergeStopps(stopps.filter(x => x.qty > 0 && x.price > 0));
   if (p.stopps.length) p.stopp_aktuell = p.stopps[p.stopps.length - 1].price;
 }
 function updatePosition(id, fn) {
@@ -2561,7 +2571,9 @@ function stoppBlock(p) {
   const n0 = (p.aktien || 0) + (p.teilverkäufe || []).reduce((a, t) => a + (t.shares || 0), 0);
   const risk = st.reduce((a, x) => a + x.qty * (p.entry - x.price), 0);
   const riskR = rps > 0 && n0 > 0 ? ` (${fmt(Math.abs(risk) / (rps * n0))}R)` : '';
-  const rows = st.map((x, i) => {
+  // „Stopp ergänzen“: neue Zeile nur im Formular, gespeichert wird sie erst mit „Speichern“
+  const neu = STOPP_EDIT.id === p.id && STOPP_EDIT.i >= st.length && fehlt > 0 ? [{ qty: fehlt, price: st[st.length - 1].price }] : [];
+  const rows = [...st, ...neu].map((x, i) => {
     if (STOPP_EDIT.id === p.id && STOPP_EDIT.i === i) return `
       <div class="st-row st-edit">
         <input type="number" class="st-q" min="0" step="1" value="${x.qty}" aria-label="Stück"> <span class="c-muted">Stk. bei</span>
@@ -2613,19 +2625,14 @@ function onStoppClick(btn) {
     case 'edit': Object.assign(STOPP_EDIT, { id, i }); break;
     case 'cancel': STOPP_EDIT.id = null; break;
     case 'all': return raiseStopps(id, +btn.dataset.val);
-    case 'add': {
-      const qty = p.aktien - st.reduce((a, x) => a + x.qty, 0);
-      updatePosition(id, x => setStopps(x, [...st, { qty, price: st[st.length - 1].price }]));
-      Object.assign(STOPP_EDIT, { id, i: st.length });
-      break;
-    }
+    case 'add': Object.assign(STOPP_EDIT, { id, i: st.length }); break;
     case 'hit': return st[i].qty >= p.aktien ? openClosePos(id, st[i]) : openTeilverkauf(id, st[i]);
     case 'save': {
       const row = btn.closest('.st-row'), qty = Number(row.querySelector('.st-q').value), price = parseFloat(row.querySelector('.st-p').value);
       if (!Number.isInteger(qty) || qty < 0 || row.querySelector('.st-q').value === '') return showToast('Ganze Stückzahl eingeben', 'error');
       if (qty > 0 && !(price > 0)) return showToast('Stopp-Kurs eingeben', 'error');
-      if (qty === 0 && st.length === 1) return showToast('Der letzte Stopp lässt sich nicht entfernen', 'error');
-      updatePosition(id, x => setStopps(x, st.map((s, j) => j === i ? { qty, price } : s)));
+      if (qty === 0 && st.length === 1 && i === 0) return showToast('Der letzte Stopp lässt sich nicht entfernen', 'error');
+      updatePosition(id, x => setStopps(x, i < st.length ? st.map((s, j) => j === i ? { qty, price } : s) : [...st, { qty, price }]));
       STOPP_EDIT.id = null;
       showToast(qty ? `Stopp gesetzt: ${qty}× ${fmt(price)} € — in TWS nachziehen` : 'Stopp entfernt', 'success');
       break;
